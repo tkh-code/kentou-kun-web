@@ -15,9 +15,109 @@
   var isA = function (v) { return v.kind === 'あと施工アンカー'; };
   var cur = '高力ボルト', curN = 1;   // エクセル照合で使うシートの切替え（set で更新）
 
+
+  // ---- 部材図用の作図部品（このファイル内だけで使う）
+  function figKit() {
+    var G = CHART.fig, T = G.T, L = G.L, R = G.R, P = G.P, INK = '#1f2a33', MUTE = '#5d6b77', FILL = '#e9edf1', k = {};
+    k.r = function (x) { return Math.round(x * 10) / 10; };
+    k.g = function (x) { return String(Math.round(x * 100) / 100); };
+    k.ar = function (x1, y1, x2, y2, w) {
+      var a = Math.atan2(y2 - y1, x2 - x1), c = Math.cos(a), s = Math.sin(a), h = 8, b = 3.5;
+      return L(x1, y1, x2, y2, { w: w || 1.6 }) + P('M' + k.r(x2) + ' ' + k.r(y2) + 'L' + k.r(x2 - h * c + b * s) + ' ' + k.r(y2 - h * s - b * c) + 'L' + k.r(x2 - h * c - b * s) + ' ' + k.r(y2 - h * s + b * c) + 'Z', { fill: INK, w: 0.5 });
+    };
+    k.pin = function (x, y) { return P('M' + x + ' ' + y + 'L' + (x - 8) + ' ' + (y + 13) + 'H' + (x + 8) + 'Z', { fill: '#fff' }) + L(x - 12, y + 13, x + 12, y + 13); };
+    k.roller = function (x, y) { return P('M' + x + ' ' + y + 'L' + (x - 8) + ' ' + (y + 11) + 'H' + (x + 8) + 'Z', { fill: '#fff' }) + G.C(x - 4, y + 14, 2.5) + G.C(x + 4, y + 14, 2.5) + L(x - 12, y + 17, x + 12, y + 17); };
+    k.wallL = function (x, y, h) { var s = L(x, y - h, x, y + h, { w: 2 }); for (var i = -h; i < h; i += 6) s += L(x, y + i, x - 6, y + i + 6, { w: 0.8 }); return s; };
+    k.hatchB = function (x1, x2, y) { var s = L(x1, y, x2, y, { w: 2 }); for (var i = x1; i < x2; i += 6) s += L(i, y, i - 5, y + 6, { w: 0.8 }); return s; };
+    // H 形断面（左上 x0,y0・寸法は描画単位）
+    k.hsec = function (x0, y0, H, B, tw, tf) {
+      var cx = x0 + B / 2, r = k.r;
+      return P('M' + r(x0) + ' ' + r(y0) + 'h' + r(B) + 'v' + r(tf) + 'H' + r(cx + tw / 2) + 'V' + r(y0 + H - tf) + 'H' + r(x0 + B) + 'v' + r(tf) + 'H' + r(x0) + 'v' + r(-tf) + 'H' + r(cx - tw / 2) + 'V' + r(y0 + tf) + 'H' + r(x0) + 'Z', { fill: FILL });
+    };
+    // 梁の線モデル（連続スパン／片持ち）o: { n, labels, w, P, cant, title }
+    k.beam = function (o) {
+      var n = o.n || 1, x1 = 40, x2 = o.cant ? 320 : 340, y = 66, s = '', i, xs = [];
+      for (i = 0; i <= n; i++) xs.push(x1 + (x2 - x1) * i / n);
+      if (o.w) { for (i = 0; i <= 10; i++) { var xa = x1 + (x2 - x1) * i / 10; s += k.ar(xa, y - 30, xa, y - 3, 1); } s += L(x1, y - 30, x2, y - 30, { w: 1 }) + T((x1 + x2) / 2, y - 36, o.w); }
+      if (o.P) { for (i = 0; i < n; i++) { var xp = o.cant ? x2 : (xs[i] + xs[i + 1]) / 2; s += k.ar(xp, y - 52, xp, y - 3, 2) + T(xp + 6, y - 46, o.P, { a: 'start' }); } }
+      s += R(x1, y - 3, x2 - x1, 6, { fill: FILL });
+      if (o.cant) s += k.wallL(x1, y, 22);
+      else xs.forEach(function (x, j) { s += j === 0 ? k.pin(x, y + 3) : k.roller(x, y + 3); });
+      for (i = 0; i < n; i++) s += G.dimH(xs[i], xs[i + 1], y + 48, (o.labels && o.labels[i]) || '');
+      return { title: o.title || '梁のモデル', svg: G.svg(380, y + 62, s) };
+    };
+    // 断面図に荷重方向の矢印を足す（dir: 'v' 鉛直 / 'h' 水平）
+    k.addArrow = function (fig, dir, label) {
+      var m = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(fig.svg); if (!m) return fig;
+      var W = +m[1], H = +m[2], cx = W - 52, cy = H / 2 + 6, b;
+      b = dir === 'v' ? k.ar(cx, cy - 26, cx, cy + 22) + T(cx, cy + 38, label, { size: 10.5 }) : k.ar(cx - 26, cy, cx + 24, cy) + T(cx, cy + 18, label, { size: 10.5 });
+      return { title: fig.title, svg: fig.svg.replace('</svg>', b + '</svg>') };
+    };
+    // 合成梁の断面（H 形鋼＋スラブ＋スタッド）o: { name, aL, aR, t, hd, st: { rows, g, d } }
+    k.comp = function (o) {
+      var p = CHART.steel && CHART.steel.get ? CHART.steel.get(o.name) : null, s = '', r = k.r;
+      if (!p || p.kind !== 'H') return null;
+      var kk = Math.min(150 / p.H, 0.6), cx = 190, ys = 36, t = (o.t || 100) * kk, hd = (o.hd || 0) * kk, yb = ys + t + hd, bw = p.B * kk, hh = p.H * kk;
+      var x1 = 40, x2 = 340;
+      s += P('M' + x1 + ' ' + ys + 'H' + x2 + 'V' + r(ys + t) + 'H' + x1 + 'Z', { fill: '#f4f1ea', w: 1.2 });
+      [x1, x2].forEach(function (x, i) { var d = i ? 1 : -1; s += L(x + d * 4, ys - 3, x - d * 4, ys + t / 2, { w: 0.8 }) + L(x - d * 4, ys + t / 2, x + d * 4, ys + t + 3, { w: 0.8 }); });
+      s += k.hsec(cx - bw / 2, yb, hh, bw, Math.max(2, p.tw * kk), Math.max(2, p.tf * kk));
+      if (o.st) {
+        var rows = Math.max(1, +o.st.rows || 1), gg = (+o.st.g || 100) * kk, dd = Math.max(2.5, (+o.st.d || 19) * kk), sh = hd + t * 0.75 + 0;
+        for (var i = 0; i < rows; i++) {
+          var xs = rows === 1 ? cx : cx - gg * (rows - 1) / 2 + gg * i;
+          s += R(xs - dd / 2, yb - sh, dd, sh, { fill: '#fff', w: 0.9 }) + R(xs - dd * 0.9, yb - sh - 2.5, dd * 1.8, 2.5, { fill: INK });
+        }
+        if (rows >= 2) s += G.dimH(cx - gg * (rows - 1) / 2, cx + gg * (rows - 1) / 2, yb + hh + 16, 'g = ' + o.st.g);
+      }
+      s += G.dimV(x2 + 12, ys, ys + t, 't = ' + o.t);
+      if (o.hd > 0) s += G.dimV(x2 + 12, ys + t, yb, "t' = " + o.hd);
+      s += G.dimV(cx + bw / 2 + 24, yb, yb + hh, 'H = ' + p.H) + T(x1 + 4, yb + 14, p.name, { a: 'start', size: 10.5 });
+      s += T(x1 + 2, ys - 8, o.aL > 0 ? '左 a1 = ' + o.aL + ' m' : '左：スラブなし', { a: 'start', size: 10.5 }) + T(x2 - 2, ys - 8, o.aR > 0 ? '右 a2 = ' + o.aR + ' m' : '右：スラブなし', { a: 'end', size: 10.5 }) + T(cx, ys - 22, 'a1・a2：隣の梁との内法', { size: 10, c: MUTE });
+      return { title: o.title || '合成梁の断面', svg: G.svg(380, yb + hh + 30, s) };
+    };
+    return k;
+  }
+
   CHART.register({
     id: 's_bolt', group: 'S', no: 'S-1', title: '鉄骨接合部（ボルト・ピン・アンカー）',
     ref: 'S規準 2005（5.1・5.2・表5.2）、各種合成構造設計指針 第4編',
+    figure: function (v) {
+      var G = CHART.fig, kt = figKit(), T = G.T, L = G.L, P = G.P, s = '', n = Math.max(1, +v.n || 1), out = [], r = kt.r;
+      var Qd = v.Qd || 0, Td = v.Td || 0;
+      if (isA(v)) {
+        var kk = Math.min(0.9, 120 / Math.max(v.le + 40, v.c)), le = v.le * kk, c = v.c * kk, xe = 50, xa = xe + c, ys = 50, W = 380;
+        s += P('M' + xe + ' ' + ys + 'H340V' + (ys + le + 60) + 'H' + xe + 'Z', { fill: '#f4f1ea', w: 1.2 }) + T(xe + 6, ys + le + 76, 'コンクリート（へりあき側が左端）Fc = ' + v.Fc, { a: 'start', size: 10, c: '#5d6b77' });
+        s += P('M' + r(xa - le) + ' ' + ys + 'L' + r(xa) + ' ' + (ys + le) + 'L' + r(xa + le) + ' ' + ys, { w: 0.8, c: '#5d6b77' });
+        s += G.R(xa - 2.5, ys - 8, 5, le + 8, { fill: '#fff', w: 1 }) + G.R(xa - 9, ys - 14, 18, 6, { fill: '#1f2a33' }) + G.R(xa - 24, ys - 8, 48, 8, { fill: '#d9dee3' });
+        s += kt.ar(xa + 40, ys - 14, xa - 6, ys - 14, 2) + T(xa + 44, ys - 18, 'Q = ' + Qd + ' kN（へり側へ）', { a: 'start' });
+        if (Td > 0) s += kt.ar(xa + 26, ys - 6, xa + 26, ys - 40, 2) + T(xa + 32, ys - 32, 'T = ' + Td + ' kN', { a: 'start' });
+        s += G.dimH(xe, xa, ys + le + 30, 'c = ' + v.c) + G.dimV(xa + le + 18, ys, ys + le, 'le = ' + v.le);
+        s += T(xa + le + 40, ys + 16, 'アンカー φ' + v.d, { a: 'start', size: 10.5 }) + T(xa + le + 40, ys + 30, '1 組 n = ' + n + ' 本', { a: 'start', size: 10.5 }) + T(xa - le - 4, ys + le / 2 + 4, 'コーン 45°', { a: 'end', size: 10, c: '#5d6b77' });
+        out.push({ title: 'あと施工アンカー（埋込み長さ・へりあき）', svg: G.svg(W, ys + le + 90, s) });
+      } else {
+        var m = Math.min(2, +v.m || 1), tt = 16, xb = 150, y0 = 52, x1 = 30, x2 = 300, kind = v.kind, nm = kind === '構造ピン' ? 'ピン φ' + v.d + '（F=' + v.Fp + '）' : (kind === '高力ボルト' ? v.grade + ' M' + v.d : '中ボルト M' + v.d);
+        if (m === 1) {
+          s += G.R(x1, y0, 190, tt, { fill: '#e9edf1' }) + G.R(xb - 50, y0 + tt, 200, tt, { fill: '#e9edf1' });
+          s += G.R(xb - 6, y0 - 8, 12, 2 * tt + 16, { fill: '#fff', w: 1.2 }) + G.R(xb - 11, y0 - 14, 22, 6, { fill: '#1f2a33' }) + G.R(xb - 11, y0 + 2 * tt + 8, 22, 6, { fill: '#1f2a33' });
+          s += kt.ar(x1 + 40, y0 + tt / 2, x1 - 4, y0 + tt / 2, 2) + kt.ar(x2 - 40, y0 + tt * 1.5, x2 + 30, y0 + tt * 1.5, 2) + L(xb - 24, y0 + tt, xb + 24, y0 + tt, { w: 1.4, dash: '3 2' });
+          s += T(xb, y0 + 2 * tt + 30, '破線：せん断面 m = 1', { size: 10.5 });
+        } else {
+          s += G.R(x1, y0 + tt, 190, tt, { fill: '#e9edf1' }) + G.R(xb - 50, y0, 200, tt, { fill: '#e9edf1' }) + G.R(xb - 50, y0 + 2 * tt, 200, tt, { fill: '#e9edf1' });
+          s += G.R(xb - 6, y0 - 8, 12, 3 * tt + 16, { fill: '#fff', w: 1.2 }) + G.R(xb - 11, y0 - 14, 22, 6, { fill: '#1f2a33' }) + G.R(xb - 11, y0 + 3 * tt + 8, 22, 6, { fill: '#1f2a33' });
+          s += kt.ar(x1 + 40, y0 + tt * 1.5, x1 - 4, y0 + tt * 1.5, 2) + kt.ar(x2 - 40, y0 + tt * 1.5, x2 + 30, y0 + tt * 1.5, 2) + L(xb - 24, y0 + tt, xb + 24, y0 + tt, { w: 1.4, dash: '3 2' }) + L(xb - 24, y0 + 2 * tt, xb + 24, y0 + 2 * tt, { w: 1.4, dash: '3 2' });
+          s += T(xb, y0 + 3 * tt + 30, '破線：せん断面 m = 2', { size: 10.5 });
+        }
+        var hh = y0 + (m + 1) * tt + 44;
+        s += T(x1, 20, nm, { a: 'start', size: 11 }) + T(x2 + 30, 20, 'Qd = ' + Qd + ' kN（接合部全体）', { a: 'end' });
+        if (Td > 0) s += kt.ar(xb + 40, y0 - 4, xb + 40, y0 - 24, 2) + T(xb + 46, y0 - 20, 'Td = ' + Td + ' kN', { a: 'start', size: 10.5 });
+        s += T(x1, hh + 8, '全 ' + n + ' 本で Qd を分担' + (v.tp > 0 ? '、支圧板厚 t = ' + v.tp + ' mm' : ''), { a: 'start', size: 10.5 });
+        out.push({ title: kind + 'の接合（断面）', svg: G.svg(380, hh + 18, s) });
+        var cols = n >= 4 ? Math.ceil(n / 2) : n, rows = n >= 4 ? 2 : 1;
+        out.push(G.bolts({ rows: rows, cols: cols, label: nm + ' × ' + n + ' 本', P: 'Qd = ' + Qd + ' kN', title: 'ボルト・ピンの配置（本数のみ入力。配置は模式）' }));
+      }
+      return out;
+    },
     inputs: [
       { h: '基本' },
       { key: 'kind', label: '接合の種類', type: 'sel', options: KINDS, def: '高力ボルト' },

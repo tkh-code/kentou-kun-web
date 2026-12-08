@@ -16,6 +16,11 @@
   C.register({
     id: 'w_beam', group: '木造', no: '木-1', title: '木梁の設計',
     ref: '木質構造設計規準 2006、平12建告1452・1459',
+    figure: function (v) {
+      var G = CHART.fig, cant = v.sup === '片持ち梁', byA = v.load === '床荷重×負担幅';
+      var wl = v.load === '床荷重×負担幅' ? 'w = ' + v.wa + ' kN/m2 × ' + v.B + ' m' : (v.w != null && v.load !== '応力を直接入力' ? 'w = ' + v.w + ' kN/m' : '');
+      return [G.beam({ sup: cant ? 'cant' : 'simple', L: v.L, w: wl, P: v.P > 0 ? 'P = ' + v.P + ' kN' : '', title: '梁のモデル（' + v.sup + '）' }), G.woodSec(v.b, v.h, '', '断面')];
+    },
     inputs: [{ h: '部材' },
       { key: 'sup', label: '支持条件', type: 'sel', options: ['単純梁', '片持ち梁'], def: '単純梁' },
       { key: 'L', label: 'スパン', sym: 'L', unit: 'm', def: 3.5 },

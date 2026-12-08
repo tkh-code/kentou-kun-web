@@ -21,9 +21,92 @@
     return 'D/t = ' + f(d2) + '（' + (d2 <= 50 * k2 ? 'FA' : d2 <= 70 * k2 ? 'FB' : d2 <= 100 * k2 ? 'FC' : 'FD') + '）';
   }
 
+  // ---- 部材図用の作図部品（このファイル内だけで使う）
+  function figKit() {
+    var G = CHART.fig, T = G.T, L = G.L, R = G.R, P = G.P, INK = '#1f2a33', MUTE = '#5d6b77', FILL = '#e9edf1', k = {};
+    k.r = function (x) { return Math.round(x * 10) / 10; };
+    k.g = function (x) { return String(Math.round(x * 100) / 100); };
+    k.ar = function (x1, y1, x2, y2, w) {
+      var a = Math.atan2(y2 - y1, x2 - x1), c = Math.cos(a), s = Math.sin(a), h = 8, b = 3.5;
+      return L(x1, y1, x2, y2, { w: w || 1.6 }) + P('M' + k.r(x2) + ' ' + k.r(y2) + 'L' + k.r(x2 - h * c + b * s) + ' ' + k.r(y2 - h * s - b * c) + 'L' + k.r(x2 - h * c - b * s) + ' ' + k.r(y2 - h * s + b * c) + 'Z', { fill: INK, w: 0.5 });
+    };
+    k.pin = function (x, y) { return P('M' + x + ' ' + y + 'L' + (x - 8) + ' ' + (y + 13) + 'H' + (x + 8) + 'Z', { fill: '#fff' }) + L(x - 12, y + 13, x + 12, y + 13); };
+    k.roller = function (x, y) { return P('M' + x + ' ' + y + 'L' + (x - 8) + ' ' + (y + 11) + 'H' + (x + 8) + 'Z', { fill: '#fff' }) + G.C(x - 4, y + 14, 2.5) + G.C(x + 4, y + 14, 2.5) + L(x - 12, y + 17, x + 12, y + 17); };
+    k.wallL = function (x, y, h) { var s = L(x, y - h, x, y + h, { w: 2 }); for (var i = -h; i < h; i += 6) s += L(x, y + i, x - 6, y + i + 6, { w: 0.8 }); return s; };
+    k.hatchB = function (x1, x2, y) { var s = L(x1, y, x2, y, { w: 2 }); for (var i = x1; i < x2; i += 6) s += L(i, y, i - 5, y + 6, { w: 0.8 }); return s; };
+    // H 形断面（左上 x0,y0・寸法は描画単位）
+    k.hsec = function (x0, y0, H, B, tw, tf) {
+      var cx = x0 + B / 2, r = k.r;
+      return P('M' + r(x0) + ' ' + r(y0) + 'h' + r(B) + 'v' + r(tf) + 'H' + r(cx + tw / 2) + 'V' + r(y0 + H - tf) + 'H' + r(x0 + B) + 'v' + r(tf) + 'H' + r(x0) + 'v' + r(-tf) + 'H' + r(cx - tw / 2) + 'V' + r(y0 + tf) + 'H' + r(x0) + 'Z', { fill: FILL });
+    };
+    // 梁の線モデル（連続スパン／片持ち）o: { n, labels, w, P, cant, title }
+    k.beam = function (o) {
+      var n = o.n || 1, x1 = 40, x2 = o.cant ? 320 : 340, y = 66, s = '', i, xs = [];
+      for (i = 0; i <= n; i++) xs.push(x1 + (x2 - x1) * i / n);
+      if (o.w) { for (i = 0; i <= 10; i++) { var xa = x1 + (x2 - x1) * i / 10; s += k.ar(xa, y - 30, xa, y - 3, 1); } s += L(x1, y - 30, x2, y - 30, { w: 1 }) + T((x1 + x2) / 2, y - 36, o.w); }
+      if (o.P) { for (i = 0; i < n; i++) { var xp = o.cant ? x2 : (xs[i] + xs[i + 1]) / 2; s += k.ar(xp, y - 52, xp, y - 3, 2) + T(xp + 6, y - 46, o.P, { a: 'start' }); } }
+      s += R(x1, y - 3, x2 - x1, 6, { fill: FILL });
+      if (o.cant) s += k.wallL(x1, y, 22);
+      else xs.forEach(function (x, j) { s += j === 0 ? k.pin(x, y + 3) : k.roller(x, y + 3); });
+      for (i = 0; i < n; i++) s += G.dimH(xs[i], xs[i + 1], y + 48, (o.labels && o.labels[i]) || '');
+      return { title: o.title || '梁のモデル', svg: G.svg(380, y + 62, s) };
+    };
+    // 断面図に荷重方向の矢印を足す（dir: 'v' 鉛直 / 'h' 水平）
+    k.addArrow = function (fig, dir, label) {
+      var m = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(fig.svg); if (!m) return fig;
+      var W = +m[1], H = +m[2], cx = W - 52, cy = H / 2 + 6, b;
+      b = dir === 'v' ? k.ar(cx, cy - 26, cx, cy + 22) + T(cx, cy + 38, label, { size: 10.5 }) : k.ar(cx - 26, cy, cx + 24, cy) + T(cx, cy + 18, label, { size: 10.5 });
+      return { title: fig.title, svg: fig.svg.replace('</svg>', b + '</svg>') };
+    };
+    // 合成梁の断面（H 形鋼＋スラブ＋スタッド）o: { name, aL, aR, t, hd, st: { rows, g, d } }
+    k.comp = function (o) {
+      var p = CHART.steel && CHART.steel.get ? CHART.steel.get(o.name) : null, s = '', r = k.r;
+      if (!p || p.kind !== 'H') return null;
+      var kk = Math.min(150 / p.H, 0.6), cx = 190, ys = 36, t = (o.t || 100) * kk, hd = (o.hd || 0) * kk, yb = ys + t + hd, bw = p.B * kk, hh = p.H * kk;
+      var x1 = 40, x2 = 340;
+      s += P('M' + x1 + ' ' + ys + 'H' + x2 + 'V' + r(ys + t) + 'H' + x1 + 'Z', { fill: '#f4f1ea', w: 1.2 });
+      [x1, x2].forEach(function (x, i) { var d = i ? 1 : -1; s += L(x + d * 4, ys - 3, x - d * 4, ys + t / 2, { w: 0.8 }) + L(x - d * 4, ys + t / 2, x + d * 4, ys + t + 3, { w: 0.8 }); });
+      s += k.hsec(cx - bw / 2, yb, hh, bw, Math.max(2, p.tw * kk), Math.max(2, p.tf * kk));
+      if (o.st) {
+        var rows = Math.max(1, +o.st.rows || 1), gg = (+o.st.g || 100) * kk, dd = Math.max(2.5, (+o.st.d || 19) * kk), sh = hd + t * 0.75 + 0;
+        for (var i = 0; i < rows; i++) {
+          var xs = rows === 1 ? cx : cx - gg * (rows - 1) / 2 + gg * i;
+          s += R(xs - dd / 2, yb - sh, dd, sh, { fill: '#fff', w: 0.9 }) + R(xs - dd * 0.9, yb - sh - 2.5, dd * 1.8, 2.5, { fill: INK });
+        }
+        if (rows >= 2) s += G.dimH(cx - gg * (rows - 1) / 2, cx + gg * (rows - 1) / 2, yb + hh + 16, 'g = ' + o.st.g);
+      }
+      s += G.dimV(x2 + 12, ys, ys + t, 't = ' + o.t);
+      if (o.hd > 0) s += G.dimV(x2 + 12, ys + t, yb, "t' = " + o.hd);
+      s += G.dimV(cx + bw / 2 + 24, yb, yb + hh, 'H = ' + p.H) + T(x1 + 4, yb + 14, p.name, { a: 'start', size: 10.5 });
+      s += T(x1 + 2, ys - 8, o.aL > 0 ? '左 a1 = ' + o.aL + ' m' : '左：スラブなし', { a: 'start', size: 10.5 }) + T(x2 - 2, ys - 8, o.aR > 0 ? '右 a2 = ' + o.aR + ' m' : '右：スラブなし', { a: 'end', size: 10.5 }) + T(cx, ys - 22, 'a1・a2：隣の梁との内法', { size: 10, c: MUTE });
+      return { title: o.title || '合成梁の断面', svg: G.svg(380, yb + hh + 30, s) };
+    };
+    return k;
+  }
+
   CHART.register({
     id: 's_col', group: 'S', no: '4-7', title: '柱の設計',
     ref: 'S規準 2005（5.3〜5.9・6.1〜6.4）、技術基準解説書（幅厚比）、チャート8 マニュアル 4-7',
+    figure: function (v) {
+      var G = CHART.fig, kt = figKit(), T = G.T, L = G.L, P = G.P, out = [];
+      function model(ax, NE, ML, ME, QL, QE, lk) {
+        var s = '', xc = 84, y1 = 50, y2 = 200, mx = Math.max(Math.abs(ML[0]), Math.abs(ML[1]), Math.abs(ME[0]), Math.abs(ME[1]), 1), ks = 36 / mx;
+        s += G.R(xc - 8, y1, 16, y2 - y1, { fill: '#e9edf1' }) + L(xc - 30, y1, xc + 30, y1, { w: 2 }) + kt.hatchB(xc - 30, xc + 30, y2);
+        s += kt.ar(xc, 8, xc, y1 - 2, 2) + T(xc + 8, 16, 'NL = ' + v.NL + ' kN', { a: 'start', size: 10.5 }) + T(xc + 8, 30, 'NE = ' + NE + ' kN', { a: 'start', size: 10.5 });
+        s += kt.ar(xc - 52, y1 + 30, xc - 10, y1 + 30, 2) + T(xc + 14, y1 + 26, 'QL = ' + QL, { a: 'start', size: 10 }) + T(xc + 14, y1 + 40, 'QE = ' + QE + ' kN', { a: 'start', size: 10 });
+        s += G.dimV(xc - 62, y1, y2, 'lk' + ax.toLowerCase() + ' = ' + (ax === 'X' ? v.lkx : v.lky) + ' m');
+        [[ML, 164, '長期 ML'], [ME, 284, '地震時 ME']].forEach(function (d) {
+          var x0 = d[1], a = d[0], dd = 'M' + x0 + ' ' + y1 + 'L' + kt.r(x0 + a[0] * ks) + ' ' + y1 + 'L' + kt.r(x0 + a[1] * ks) + ' ' + y2 + 'L' + x0 + ' ' + y2 + 'Z';
+          s += P(dd, { fill: '#e6eefb', w: 1, c: '#3b6fd8' }) + L(x0, y1, x0, y2, { w: 1 }) + T(x0 + a[0] * ks + (a[0] >= 0 ? 4 : -4), y1 + 4, kt.g(a[0]), { a: a[0] >= 0 ? 'start' : 'end', size: 10.5, c: '#2a55b0' }) + T(x0 + a[1] * ks + (a[1] >= 0 ? 4 : -4), y2 - 2, kt.g(a[1]), { a: a[1] >= 0 ? 'start' : 'end', size: 10.5, c: '#2a55b0' }) + T(x0, y2 + 40, d[2] + '（kN·m）', { size: 10.5, c: '#5d6b77' });
+        });
+        s += T(xc, y2 + 40, ax + ' 方向', { size: 11 }) + T(xc + 34, y1 + 4, '柱頭', { a: 'start', size: 10, c: '#5d6b77' }) + T(xc + 34, y2 - 2, '柱脚', { a: 'start', size: 10, c: '#5d6b77' });
+        return { title: ax + ' 方向の柱モデルと曲げモーメント（柱頭・柱脚）', svg: G.svg(374, y2 + 56, s) };
+      }
+      out.push(model('X', v.NEX, v.MLX, v.MEX, v.QLX, v.QEX));
+      out.push(model('Y', v.NEY, v.MLY, v.MEY, v.QLY, v.QEY));
+      out.push(G.steelSec(v.sec, '柱の断面'));
+      return out;
+    },
     inputs: [
       { h: '基本' },
       { key: 'sec', label: '部材', type: 'sec', kinds: ['H', 'BOX', 'PIPE'], def: 'H-200x200x8x12' },

@@ -65,6 +65,32 @@
   C.register({
     id: 'rc_retwall', group: '基礎', no: '3-18', title: '擁壁の設計',
     ref: 'チャート8 マニュアル 3-18（道路土工 擁壁工指針）／RC規準 13条',
+    figure: function (v, K) {
+      var G = CHART.fig, H1 = +v.H1 || 2000, H2 = +v.H2 || 600, L1 = +v.L1 || 0, L2 = +v.L2 || 0, T1 = +v.T1 || 0, T2 = +v.T2 || 0, D1 = +v.D1 || 0, D2 = +v.D2 || 0;
+      var B = L1 + T1 + L2, Hv = H1 + H2;
+      if (!(B > 0 && Hv > 0)) return [{ title: '擁壁の断面', svg: G.svg(200, 40, G.T(100, 24, '寸法を入力')) }];
+      var k = Math.min(200 / B, 190 / Hv), x0 = 72, yb = 52 + Hv * k + 0, s = '';
+      var X = function (x) { return x0 + x * k; }, Y = function (y) { return yb - y * k; }, xb = L1 + T1;
+      // 地盤（前面 GL・背面 GL）
+      s += G.L(X(-L1 * 0.0) - 24, Y(H2), X(0), Y(H2), { w: 0.8, dash: '6 3' }) + G.T(X(0) - 22, Y(H2) - 4, 'GL', { a: 'start', size: 10 });
+      s += G.L(X(xb), Y(Hv), X(B) + 36, Y(Hv), { w: 1.4 });
+      for (var i = 0; i < 6; i++) { var xx = X(xb) + (X(B) + 36 - X(xb)) * (i + 0.5) / 6; s += G.L(xx, Y(Hv) - 28, xx, Y(Hv) - 4, { w: 1 }) + G.P('M' + (xx - 3) + ' ' + (Y(Hv) - 9) + 'L' + xx + ' ' + (Y(Hv) - 3) + 'L' + (xx + 3) + ' ' + (Y(Hv) - 9) + 'Z', { fill: '#1f2a33', w: 0.5 }); }
+      s += G.L(X(xb), Y(Hv) - 28, X(B) + 36, Y(Hv) - 28, { w: 1 }) + G.T(X(B) + 36, Y(Hv) - 33, 'q = ' + v.q + ' kN/m2', { a: 'end', size: 10.5 });
+      s += G.T(X(xb) + 8, Y(Hv) + 40, '裏込土 γ=' + v.gs + '  φ=' + v.phi + '°', { a: 'start', size: 10, c: '#5d6b77' });
+      // 底版と壁体
+      var d = 'M' + X(0) + ' ' + Y(0) + 'H' + X(B) + 'V' + Y(D2) + 'L' + X(xb + L2 * 0 + (L2 > 0 ? L2 : 0)) + ' ' + Y(D2) + 'L' + X(xb) + ' ' + Y(D1);
+      // 壁体：基部 前面 (xb-T1, D1) → 頂部 前面 (xb-T2, Hv-H1... 壁頂は背部地表面 Hv)
+      d = 'M' + X(0) + ' ' + Y(0) + 'H' + X(B) + 'V' + Y(D2) + 'L' + X(xb) + ' ' + Y(D1) + 'V' + Y(Hv) + 'H' + X(xb - T2) + 'L' + X(xb - T1) + ' ' + Y(D1) + 'L' + X(0) + ' ' + Y(D2) + 'Z';
+      s += G.P(d, { fill: '#e9edf1', w: 1.4 });
+      // 寸法
+      s += G.dimH(X(0), X(L1), Y(0) + 18, 'L1 ' + L1) + (function (x1, x2, y) { return G.L(x1, y, x2, y, { w: 0.8 }) + G.L(x1, y - 4, x1, y + 4, { w: 0.8 }) + G.L(x2, y - 4, x2, y + 4, { w: 0.8 }) + G.T((x1 + x2) / 2, y + 14, 'T1 ' + T1, { size: 10.5 }); })(X(L1), X(xb), Y(0) + 34) + G.dimH(X(xb), X(B), Y(0) + 18, 'L2 ' + L2);
+      s += G.T(X(xb - T2) - 5, Y(Hv) + 4, 'T2 ' + T2, { a: 'end', size: 10 });
+      s += G.dimV(X(B) + 16, Y(Hv), Y(0), 'H = ' + Hv);
+      s += G.dimV(X(0) - 40, Y(H2), Y(0), 'H2 ' + H2);
+      s += G.dimV(X(B) + 44, Y(Hv), Y(H2), 'H1 ' + H1);
+      s += G.T(X(L1 / 2) - 12, Y(D2) - 4, 'D2 ' + D2, { size: 10 }) + G.T(X(xb) + 5, Y(D1 / 2) + 4, 'D1 ' + D1, { a: 'start', size: 10, c: '#5d6b77' });
+      return [{ title: '擁壁の断面（単位 mm）', svg: G.svg(X(B) + 90, Y(0) + 58, s) }];
+    },
     inputs: inputs,
     calc: function (v, K) {
       if (v.type !== 'rc') K.stop('重力式擁壁は未対応');

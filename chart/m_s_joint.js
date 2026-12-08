@@ -18,9 +18,122 @@
   }
   var isJ = function (v) { return v.mode === '継手（4-14）'; }, isS = function (v) { return !isJ(v); };
 
+  // ---- 部材図用の作図部品（このファイル内だけで使う）
+  function figKit() {
+    var G = CHART.fig, T = G.T, L = G.L, R = G.R, P = G.P, INK = '#1f2a33', MUTE = '#5d6b77', FILL = '#e9edf1', k = {};
+    k.r = function (x) { return Math.round(x * 10) / 10; };
+    k.g = function (x) { return String(Math.round(x * 100) / 100); };
+    k.ar = function (x1, y1, x2, y2, w) {
+      var a = Math.atan2(y2 - y1, x2 - x1), c = Math.cos(a), s = Math.sin(a), h = 8, b = 3.5;
+      return L(x1, y1, x2, y2, { w: w || 1.6 }) + P('M' + k.r(x2) + ' ' + k.r(y2) + 'L' + k.r(x2 - h * c + b * s) + ' ' + k.r(y2 - h * s - b * c) + 'L' + k.r(x2 - h * c - b * s) + ' ' + k.r(y2 - h * s + b * c) + 'Z', { fill: INK, w: 0.5 });
+    };
+    k.pin = function (x, y) { return P('M' + x + ' ' + y + 'L' + (x - 8) + ' ' + (y + 13) + 'H' + (x + 8) + 'Z', { fill: '#fff' }) + L(x - 12, y + 13, x + 12, y + 13); };
+    k.roller = function (x, y) { return P('M' + x + ' ' + y + 'L' + (x - 8) + ' ' + (y + 11) + 'H' + (x + 8) + 'Z', { fill: '#fff' }) + G.C(x - 4, y + 14, 2.5) + G.C(x + 4, y + 14, 2.5) + L(x - 12, y + 17, x + 12, y + 17); };
+    k.wallL = function (x, y, h) { var s = L(x, y - h, x, y + h, { w: 2 }); for (var i = -h; i < h; i += 6) s += L(x, y + i, x - 6, y + i + 6, { w: 0.8 }); return s; };
+    k.hatchB = function (x1, x2, y) { var s = L(x1, y, x2, y, { w: 2 }); for (var i = x1; i < x2; i += 6) s += L(i, y, i - 5, y + 6, { w: 0.8 }); return s; };
+    // H 形断面（左上 x0,y0・寸法は描画単位）
+    k.hsec = function (x0, y0, H, B, tw, tf) {
+      var cx = x0 + B / 2, r = k.r;
+      return P('M' + r(x0) + ' ' + r(y0) + 'h' + r(B) + 'v' + r(tf) + 'H' + r(cx + tw / 2) + 'V' + r(y0 + H - tf) + 'H' + r(x0 + B) + 'v' + r(tf) + 'H' + r(x0) + 'v' + r(-tf) + 'H' + r(cx - tw / 2) + 'V' + r(y0 + tf) + 'H' + r(x0) + 'Z', { fill: FILL });
+    };
+    // 梁の線モデル（連続スパン／片持ち）o: { n, labels, w, P, cant, title }
+    k.beam = function (o) {
+      var n = o.n || 1, x1 = 40, x2 = o.cant ? 320 : 340, y = 66, s = '', i, xs = [];
+      for (i = 0; i <= n; i++) xs.push(x1 + (x2 - x1) * i / n);
+      if (o.w) { for (i = 0; i <= 10; i++) { var xa = x1 + (x2 - x1) * i / 10; s += k.ar(xa, y - 30, xa, y - 3, 1); } s += L(x1, y - 30, x2, y - 30, { w: 1 }) + T((x1 + x2) / 2, y - 36, o.w); }
+      if (o.P) { for (i = 0; i < n; i++) { var xp = o.cant ? x2 : (xs[i] + xs[i + 1]) / 2; s += k.ar(xp, y - 52, xp, y - 3, 2) + T(xp + 6, y - 46, o.P, { a: 'start' }); } }
+      s += R(x1, y - 3, x2 - x1, 6, { fill: FILL });
+      if (o.cant) s += k.wallL(x1, y, 22);
+      else xs.forEach(function (x, j) { s += j === 0 ? k.pin(x, y + 3) : k.roller(x, y + 3); });
+      for (i = 0; i < n; i++) s += G.dimH(xs[i], xs[i + 1], y + 48, (o.labels && o.labels[i]) || '');
+      return { title: o.title || '梁のモデル', svg: G.svg(380, y + 62, s) };
+    };
+    // 断面図に荷重方向の矢印を足す（dir: 'v' 鉛直 / 'h' 水平）
+    k.addArrow = function (fig, dir, label) {
+      var m = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(fig.svg); if (!m) return fig;
+      var W = +m[1], H = +m[2], cx = W - 52, cy = H / 2 + 6, b;
+      b = dir === 'v' ? k.ar(cx, cy - 26, cx, cy + 22) + T(cx, cy + 38, label, { size: 10.5 }) : k.ar(cx - 26, cy, cx + 24, cy) + T(cx, cy + 18, label, { size: 10.5 });
+      return { title: fig.title, svg: fig.svg.replace('</svg>', b + '</svg>') };
+    };
+    // 合成梁の断面（H 形鋼＋スラブ＋スタッド）o: { name, aL, aR, t, hd, st: { rows, g, d } }
+    k.comp = function (o) {
+      var p = CHART.steel && CHART.steel.get ? CHART.steel.get(o.name) : null, s = '', r = k.r;
+      if (!p || p.kind !== 'H') return null;
+      var kk = Math.min(150 / p.H, 0.6), cx = 190, ys = 36, t = (o.t || 100) * kk, hd = (o.hd || 0) * kk, yb = ys + t + hd, bw = p.B * kk, hh = p.H * kk;
+      var x1 = 40, x2 = 340;
+      s += P('M' + x1 + ' ' + ys + 'H' + x2 + 'V' + r(ys + t) + 'H' + x1 + 'Z', { fill: '#f4f1ea', w: 1.2 });
+      [x1, x2].forEach(function (x, i) { var d = i ? 1 : -1; s += L(x + d * 4, ys - 3, x - d * 4, ys + t / 2, { w: 0.8 }) + L(x - d * 4, ys + t / 2, x + d * 4, ys + t + 3, { w: 0.8 }); });
+      s += k.hsec(cx - bw / 2, yb, hh, bw, Math.max(2, p.tw * kk), Math.max(2, p.tf * kk));
+      if (o.st) {
+        var rows = Math.max(1, +o.st.rows || 1), gg = (+o.st.g || 100) * kk, dd = Math.max(2.5, (+o.st.d || 19) * kk), sh = hd + t * 0.75 + 0;
+        for (var i = 0; i < rows; i++) {
+          var xs = rows === 1 ? cx : cx - gg * (rows - 1) / 2 + gg * i;
+          s += R(xs - dd / 2, yb - sh, dd, sh, { fill: '#fff', w: 0.9 }) + R(xs - dd * 0.9, yb - sh - 2.5, dd * 1.8, 2.5, { fill: INK });
+        }
+        if (rows >= 2) s += G.dimH(cx - gg * (rows - 1) / 2, cx + gg * (rows - 1) / 2, yb + hh + 16, 'g = ' + o.st.g);
+      }
+      s += G.dimV(x2 + 12, ys, ys + t, 't = ' + o.t);
+      if (o.hd > 0) s += G.dimV(x2 + 12, ys + t, yb, "t' = " + o.hd);
+      s += G.dimV(cx + bw / 2 + 24, yb, yb + hh, 'H = ' + p.H) + T(x1 + 4, yb + 14, p.name, { a: 'start', size: 10.5 });
+      s += T(x1 + 2, ys - 8, o.aL > 0 ? '左 a1 = ' + o.aL + ' m' : '左：スラブなし', { a: 'start', size: 10.5 }) + T(x2 - 2, ys - 8, o.aR > 0 ? '右 a2 = ' + o.aR + ' m' : '右：スラブなし', { a: 'end', size: 10.5 }) + T(cx, ys - 22, 'a1・a2：隣の梁との内法', { size: 10, c: MUTE });
+      return { title: o.title || '合成梁の断面', svg: G.svg(380, yb + hh + 30, s) };
+    };
+    return k;
+  }
+
   C.register({
     id: 's_joint', group: 'S', no: '4-13', title: '保有耐力仕口部・継手部',
     ref: '技術基準解説書 付録1-2.4(3)・付表1.2-2、保有耐力と変形性能(1980)、鋼構造限界状態設計指針(2002)',
+    figure: function (v) {
+      var G = CHART.fig, kt = figKit(), T = G.T, L = G.L, R = G.R, out = [], s = '', i, r = kt.r;
+      if (isS(v)) {
+        var p = CHART.steel.get(v.sec); if (!p || p.kind !== 'H') return null;
+        var kk = Math.min(0.4, 150 / p.H), H = p.H * kk, B = p.B * kk, tf = Math.max(3, p.tf * kk), tw = Math.max(2, p.tw * kk), xc = 90, y0 = 50, xe = 340;
+        s += R(30, y0 - 20, xc - 30, H + 40, { fill: '#d9dee3', w: 1.4 }) + T(60, y0 + H / 2 + 4, '柱', { size: 11 });
+        s += R(xc, y0, xe - xc, tf, { fill: '#e9edf1' }) + R(xc, y0 + H - tf, xe - xc, tf, { fill: '#e9edf1' }) + R(xc, y0 + tf, xe - xc, H - 2 * tf, { fill: '#f4f1ea' });
+        s += L(xe, y0 - 6, xe, y0 + H + 6, { w: 0.8, dash: '4 3' });
+        var sc = (v.sc || 35) * kk;
+        s += G.C(xc + sc, y0 + tf + sc, sc, { fill: '#fff' }) + G.C(xc + sc, y0 + H - tf - sc, sc, { fill: '#fff' });
+        s += L(xc - 1, y0 - 2, xc - 1, y0 + tf + 2, { w: 3.5 }) + L(xc - 1, y0 + H - tf - 2, xc - 1, y0 + H + 2, { w: 3.5 }) + L(xc - 1, y0 + tf + sc * 2, xc - 1, y0 + H - tf - sc * 2, { w: 2.2 });
+        s += T(xc + 10, y0 - 10, 'フランジ：' + v.fw + (v.fw === '隅肉溶接' && v.fS > 0 ? ' S = ' + v.fS : ''), { a: 'start', size: 10.5 });
+        s += T(xc + 10, y0 + H + 18, 'ウェブ：' + v.ww + (v.ww === '隅肉溶接' ? ' S = ' + v.wS : ''), { a: 'start', size: 10.5 }) + T(xc + sc * 2 + 8, y0 + H / 2 + 4, 'スカラップ R = ' + v.sc, { a: 'start', size: 10 });
+        s += G.dimV(xe + 14, y0, y0 + H, 'H = ' + p.H);
+        var Mt = v.mdes === '下の入力値' ? 'M = ' + v.Min + ' kN·m（入力）' : 'M = 全塑性モーメント Mp' + (v.noal === 'する' ? '（割増なし）' : '（α 割増）');
+        s += T(xe - 10, y0 + H + 32, '梁 ' + p.name + '（' + v.mat + '）', { a: 'end', size: 10.5 }) + T(xe - 10, y0 + H + 46, Mt, { a: 'end', size: 10.5 });
+        out.push({ title: '梁端の仕口（梁の側面）', svg: G.svg(380, y0 + H + 58, s) });
+        out.push(G.steelSec(v.sec, '梁の断面'));
+        return out;
+      }
+      // 継手
+      var Ls = v.L * 1000, Lj = v.Lj * 1000, x1 = 50, x2 = 330, y = 60, sx = function (m) { return x1 + (x2 - x1) * m / Ls; };
+      s += L(x1, y, x2, y, { w: 3 }) + R(x1 - 12, y - 24, 12, 48, { fill: '#d9dee3' }) + R(x2, y - 24, 12, 48, { fill: '#d9dee3' });
+      [Lj, Ls - Lj].forEach(function (m, j) { s += L(sx(m), y - 14, sx(m), y + 14, { w: 1.6 }) + T(sx(m), y - 20, '継手', { size: 10 }); });
+      if (v.hinge === '両端' || v.hinge === '左端') s += G.C(x1 + 6, y, 5, { fill: '#fff', w: 1.4 });
+      if (v.hinge === '両端' || v.hinge === '右端') s += G.C(x2 - 6, y, 5, { fill: '#fff', w: 1.4 });
+      s += T(x1, y + 34, '○：塑性ヒンジ（' + v.hinge + '）', { a: 'start', size: 10.5 });
+      s += G.dimH(x1, x2, y + 66, 'スパン L = ' + v.L + ' m') + G.dimH(x1, sx(Lj), y + 40, 'Lj = ' + v.Lj);
+      s += T(x2 - 10, y + 54, '端部 ' + v.secE, { a: 'end', size: 10 }) + T((x1 + x2) / 2, y - 34, '中央 ' + v.secC, { size: 10 });
+      out.push({ title: '梁と継手の位置', svg: G.svg(380, y + 78, s) });
+      // 継手詳細
+      var pe = CHART.steel.get(v.secE); if (!pe || pe.kind !== 'H') return out;
+      var s2 = '', pitch = 3 * v.df, nfl = Math.max(1, Math.ceil(v.nf / (v.rf === '二列' ? 2 : 1))), halfW = v.e1 + (nfl - 1) * pitch + v.e1, ks = Math.min(0.5, 140 / halfW), kv = Math.min(0.4, 130 / pe.H), cx = 190, y0 = 40, Hh = pe.H * kv, tf2 = Math.max(3, pe.tf * kv);
+      s2 += R(cx - halfW * ks - 20, y0, 2 * halfW * ks + 40, tf2, { fill: '#e9edf1' }) + R(cx - halfW * ks - 20, y0 + Hh - tf2, 2 * halfW * ks + 40, tf2, { fill: '#e9edf1' });
+      s2 += L(cx, y0 - 6, cx, y0 + Hh + 6, { w: 1, dash: '5 3' });
+      var tp = Math.max(2, (v.t1 || 6) * kv);
+      s2 += R(cx - halfW * ks, y0 - tp, 2 * halfW * ks, tp, { fill: '#fff' }) + R(cx - halfW * ks, y0 + Hh, 2 * halfW * ks, tp, { fill: '#fff' });
+      for (i = 0; i < nfl; i++) [-1, 1].forEach(function (sg) { var bx = cx + sg * (v.e1 + i * pitch) * ks; s2 += G.C(bx, y0 + tf2 / 2, 2.5, { fill: '#1f2a33' }) + G.C(bx, y0 + Hh - tf2 / 2, 2.5, { fill: '#1f2a33' }); });
+      var rwn = v.rw === '二列' ? 2 : 1, nrow = Math.ceil(v.nw / rwn), wp = v.p * kv, wy0 = y0 + Hh / 2 - (nrow - 1) * wp / 2;
+      s2 += R(cx - (v.e2 + (rwn - 1) * 60) * ks - 4, y0 + tf2 + 2, 2 * (v.e2 + (rwn - 1) * 60) * ks + 8, Hh - 2 * tf2 - 4, { fill: '#fff', w: 0.9 });
+      for (i = 0; i < nrow; i++) for (var j = 0; j < rwn; j++) [-1, 1].forEach(function (sg) { s2 += G.C(cx + sg * (v.e2 + j * 60) * ks, wy0 + i * wp, 2.5, { fill: '#1f2a33' }); });
+      s2 += G.dimH(cx, cx + v.e1 * ks, y0 - 14, 'e1 = ' + v.e1) + G.dimH(cx - v.e2 * ks, cx, y0 + Hh + 28, 'e2 = ' + v.e2);
+      if (nrow > 1) s2 += G.dimV(cx + (v.e2 + (rwn - 1) * 60) * ks + 22, wy0, wy0 + (nrow - 1) * wp, 'p = ' + v.p);
+      s2 += T(cx + halfW * ks + 24, y0 + 12, 'フランジ M' + v.df + ' ' + v.bmat + ' 片側 ' + v.nf + ' 本', { a: 'start', size: 10 }) + T(cx + halfW * ks + 24, y0 + 26, '（' + v.rf + '）添板 t = ' + v.t1 + '／' + v.t2, { a: 'start', size: 10 });
+      s2 += T(cx + halfW * ks + 24, y0 + Hh - 14, 'ウェブ M' + v.dw + ' 片側 ' + v.nw + ' 本（' + v.rw + '）', { a: 'start', size: 10 }) + T(cx + halfW * ks + 24, y0 + Hh, '添板 t = ' + v.tw2 + '（両面）', { a: 'start', size: 10 });
+      out.push({ title: '継手の詳細（梁の側面・継手中心から片側のボルトを模式的に両側へ）', svg: G.svg(Math.max(400, cx + halfW * ks + 170), y0 + Hh + 40, s2) });
+      out.push(G.steelSec(v.secE, '端部の断面'));
+      if (v.secC !== v.secE) out.push(G.steelSec(v.secC, '中央の断面'));
+      return out;
+    },
     inputs: [
       { key: 'mode', label: '検討', type: 'sel', options: ['仕口（4-13）', '継手（4-14）'], def: '仕口（4-13）' },
       { h: '仕口部' },

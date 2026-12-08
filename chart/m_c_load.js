@@ -53,6 +53,81 @@
       { key: 'Lw', label: '倉庫の実況による値', unit: 'N/m2', def: 3900, show: function (v) { return /倉庫/.test(v.use); } },
       { key: 'nf', label: '柱・基礎が支える床の数（令85条2項、1 で低減なし）', unit: '', def: 1 }
     ],
+    figure: function (v, K) {
+      var G = CHART.fig, K0 = new CHART.Calc(), outs = (K && K.outs) || {}, items, nf = function (x) { return String(+(+x).toPrecision(5)); };
+      try { items = parseItems(v.items, K0); } catch (e) { return [{ title: '床の固定荷重', svg: G.svg(300, 50, G.T(150, 30, '内訳の入力を確認してください')) }]; }
+      var rows = items.map(function (it) { return { n: it.n, t: it.t != null ? 't' + nf(it.t) + ' × ' + nf(it.g) + ' kN/m3' : '', W: it.W, h: 22, fill: '#f4f1ea' }; });
+      if (v.ts > 0) rows.push({ n: 'スラブ', t: 't' + nf(v.ts) + ' mm × ' + nf(v.gs) + ' kN/m3', W: v.ts * v.gs, h: 44, fill: '#e9edf1' });
+      var x0 = 40, w = 110, y = 34, s = '', tot = 0, y00 = 34;
+      s += G.T(x0 + w / 2, 18, (v.name || '床') + '（断面、厚さは模式）', { size: 10.5, c: '#5d6b77' });
+      rows.forEach(function (r) {
+        s += G.R(x0, y, w, r.h, { fill: r.fill }) + G.T(x0 + w + 10, y + r.h / 2 - 1, r.n + (r.t ? '（' + r.t + '）' : ''), { a: 'start', size: 10.5 }) + G.T(x0 + w + 10, y + r.h / 2 + 12, nf(r.W) + ' N/m2', { a: 'start', size: 10, c: '#5d6b77' });
+        y += r.h; tot += r.W;
+      });
+      s += G.L(x0 - 8, y00, x0 - 8, y, { w: 0.8 }) + G.L(x0 - 12, y00, x0 - 4, y00, { w: 0.8 }) + G.L(x0 - 12, y, x0 - 4, y, { w: 0.8 }) + G.T(x0 - 14, (y00 + y) / 2, 'ΣW = ' + nf(tot) + ' N/m2' + (outs.DL ? '（DL = ' + nf(outs.DL.value) + '）' : ''), { size: 10, rot: -90 });
+      var out = [{ title: '固定荷重の内訳', svg: G.svg(380, y + 14, s) }];
+      if (outs.DL && outs.Lf && outs.Lr && outs.Le) {
+        var DL = outs.DL.value, LL = [outs.Lf.value, outs.Lr.value, outs.Le.value], nm = ['床用', '架構用', '地震用'], mx = Math.max(DL + LL[0], DL + LL[1], DL + LL[2]) || 1, bx = 56, bw = 190, t = '';
+        nm.forEach(function (a, i) {
+          var yy = 20 + i * 36, wd = DL / mx * bw, wl = LL[i] / mx * bw;
+          t += G.T(bx - 8, yy + 15, a, { a: 'end' }) + G.R(bx, yy, wd, 22, { fill: '#e9edf1' }) + G.R(bx + wd, yy, wl, 22, { fill: '#fff' });
+          t += G.T(bx + wd / 2, yy + 15, 'DL ' + nf(DL), { size: 10 }) + (wl >= 52 ? G.T(bx + wd + wl / 2, yy + 15, 'LL ' + nf(LL[i]), { size: 10 }) : '') + G.T(bx + wd + wl + 6, yy + 15, (wl >= 52 ? '' : 'LL ' + nf(LL[i]) + '　') + 'TL = ' + nf(DL + LL[i]), { a: 'start', size: 10.5 });
+        });
+        t += G.T(bx - 40, 140, 'TL ＝ DL（固定）＋ LL（積載）、N/m2' + (v.nf > 1 ? '（柱・基礎は低減）' : ''), { a: 'start', size: 10, c: '#5d6b77' });
+        out.push({ title: '設計用荷重（' + String(v.use).replace(/^\(\d\)\s*/, '') + '）', svg: G.svg(380, 154, t) });
+      }
+      return out;
+    },
+    figure: function (v, K) {
+      var G = CHART.fig, K0 = new CHART.Calc(), outs = (K && K.outs) || {}, items, nf = function (x) { return String(+(+x).toPrecision(5)); };
+      try { items = parseItems(v.items, K0); } catch (e) { return [{ title: '床の固定荷重', svg: G.svg(300, 50, G.T(150, 30, '内訳の入力を確認してください')) }]; }
+      var rows = items.map(function (it) { return { n: it.n, t: it.t != null ? 't' + nf(it.t) + ' × ' + nf(it.g) + ' kN/m3' : '', W: it.W, h: 30, fill: '#f4f1ea' }; });
+      if (v.ts > 0) rows.push({ n: 'スラブ', t: 't' + nf(v.ts) + ' mm × ' + nf(v.gs) + ' kN/m3', W: v.ts * v.gs, h: 48, fill: '#e9edf1' });
+      var x0 = 40, w = 110, y = 34, s = '', tot = 0, y00 = 34;
+      s += G.T(x0 + w / 2, 18, (v.name || '床') + '（断面、厚さは模式）', { size: 10.5, c: '#5d6b77' });
+      rows.forEach(function (r) {
+        s += G.R(x0, y, w, r.h, { fill: r.fill }) + G.T(x0 + w + 10, y + r.h / 2 - 1, r.n + (r.t ? '（' + r.t + '）' : ''), { a: 'start', size: 10.5 }) + G.T(x0 + w + 10, y + r.h / 2 + 12, nf(r.W) + ' N/m2', { a: 'start', size: 10, c: '#5d6b77' });
+        y += r.h; tot += r.W;
+      });
+      s += G.T(x0, y + 16, 'ΣW = ' + nf(tot) + ' N/m2' + (outs.DL ? '　DL = ' + nf(outs.DL.value) + ' N/m2' : ''), { a: 'start', size: 10.5 });
+      var out = [{ title: '固定荷重の内訳', svg: G.svg(380, y + 26, s) }];
+      if (outs.DL && outs.Lf && outs.Lr && outs.Le) {
+        var DL = outs.DL.value, LL = [outs.Lf.value, outs.Lr.value, outs.Le.value], nm = ['床用', '架構用', '地震用'], mx = Math.max(DL + LL[0], DL + LL[1], DL + LL[2]) || 1, bx = 56, bw = 180, t = '';
+        nm.forEach(function (a, i) {
+          var yy = 20 + i * 36, wd = DL / mx * bw, wl = LL[i] / mx * bw;
+          t += G.T(bx - 8, yy + 15, a, { a: 'end' }) + G.R(bx, yy, wd, 22, { fill: '#e9edf1' }) + G.R(bx + wd, yy, wl, 22, { fill: '#fff' });
+          t += G.T(bx + wd / 2, yy + 15, 'DL ' + nf(DL), { size: 10 }) + (wl >= 52 ? G.T(bx + wd + wl / 2, yy + 15, 'LL ' + nf(LL[i]), { size: 10 }) : '') + G.T(bx + wd + wl + 6, yy + 15, (wl >= 52 ? '' : 'LL ' + nf(LL[i]) + '　') + 'TL = ' + nf(DL + LL[i]), { a: 'start', size: 10.5 });
+        });
+        t += G.T(bx - 40, 140, 'TL ＝ DL（固定）＋ LL（積載）、N/m2' + (v.nf > 1 ? '（柱・基礎は低減）' : ''), { a: 'start', size: 10, c: '#5d6b77' });
+        out.push({ title: '設計用荷重（' + String(v.use).replace(/^\(\d\)\s*/, '') + '）', svg: G.svg(380, 154, t) });
+      }
+      return out;
+    },
+    figure: function (v, K) {
+      var G = CHART.fig, K0 = new CHART.Calc(), outs = (K && K.outs) || {}, items, nf = function (x) { return String(+(+x).toPrecision(5)); };
+      try { items = parseItems(v.items, K0); } catch (e) { return [{ title: '床の固定荷重', svg: G.svg(300, 50, G.T(150, 30, '内訳の入力を確認してください')) }]; }
+      var rows = items.map(function (it) { return { n: it.n, t: it.t != null ? 't' + nf(it.t) + ' × ' + nf(it.g) + ' kN/m3' : '', W: it.W, h: 30, fill: '#f4f1ea' }; });
+      if (v.ts > 0) rows.push({ n: 'スラブ', t: 't' + nf(v.ts) + ' mm × ' + nf(v.gs) + ' kN/m3', W: v.ts * v.gs, h: 48, fill: '#e9edf1' });
+      var x0 = 40, w = 110, y = 34, s = '', tot = 0, y00 = 34;
+      s += G.T(x0 + w / 2, 18, (v.name || '床') + '（断面、厚さは模式）', { size: 10.5, c: '#5d6b77' });
+      rows.forEach(function (r) {
+        s += G.R(x0, y, w, r.h, { fill: r.fill }) + G.T(x0 + w + 10, y + r.h / 2 - 1, r.n + (r.t ? '（' + r.t + '）' : ''), { a: 'start', size: 10.5 }) + G.T(x0 + w + 10, y + r.h / 2 + 12, nf(r.W) + ' N/m2', { a: 'start', size: 10, c: '#5d6b77' });
+        y += r.h; tot += r.W;
+      });
+      s += G.T(x0, y + 16, 'ΣW = ' + nf(tot) + ' N/m2' + (outs.DL ? '　DL = ' + nf(outs.DL.value) + ' N/m2' : ''), { a: 'start', size: 10.5 });
+      var out = [{ title: '固定荷重の内訳', svg: G.svg(380, y + 26, s) }];
+      if (outs.DL && outs.Lf && outs.Lr && outs.Le) {
+        var DL = outs.DL.value, LL = [outs.Lf.value, outs.Lr.value, outs.Le.value], nm = ['床用', '架構用', '地震用'], mx = Math.max(DL + LL[0], DL + LL[1], DL + LL[2]) || 1, bx = 56, bw = 180, t = '';
+        nm.forEach(function (a, i) {
+          var yy = 20 + i * 36, wd = DL / mx * bw, wl = LL[i] / mx * bw;
+          t += G.T(bx - 8, yy + 15, a, { a: 'end' }) + G.R(bx, yy, wd, 22, { fill: '#e9edf1' }) + G.R(bx + wd, yy, wl, 22, { fill: '#fff' });
+          t += G.T(bx + wd / 2, yy + 15, 'DL ' + nf(DL), { size: 10 }) + (wl >= 52 ? G.T(bx + wd + wl / 2, yy + 15, 'LL ' + nf(LL[i]), { size: 10 }) : '') + G.T(bx + wd + wl + 6, yy + 15, (wl >= 52 ? '' : 'LL ' + nf(LL[i]) + '　') + 'TL = ' + nf(DL + LL[i]), { a: 'start', size: 10.5 });
+        });
+        t += G.T(bx - 40, 140, 'TL ＝ DL（固定）＋ LL（積載）、N/m2' + (v.nf > 1 ? '（柱・基礎は低減）' : ''), { a: 'start', size: 10, c: '#5d6b77' });
+        out.push({ title: '設計用荷重（' + String(v.use).replace(/^\(\d\)\s*/, '') + '）', svg: G.svg(380, 154, t) });
+      }
+      return out;
+    },
     calc: function (v, K) {
       var items = parseItems(v.items, K), rnd = v.round === 'する';
       K.h('固定荷重（' + (v.name || '') + '）');

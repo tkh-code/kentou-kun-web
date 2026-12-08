@@ -8,6 +8,24 @@
   C.register({
     id: 'f_footing', group: '基礎', no: '3-13', title: '独立基礎の設計',
     ref: 'RC規準 20条・13条・16条（式番号は 2024 年版）／チャート8 マニュアル 3-13',
+    figure: function (v, K) {
+      var G = CHART.fig, Lx = +v.Lx || 0, Ly = +v.Ly || 0, ax = +v.ax || 0, ay = +v.ay || 0;
+      var el = G.footing({ B: Lx || 2000, D: +v.D1 || 700, col: ax || 600, N: 'NL = ' + v.NL + ' kN', title: '独立基礎（X 方向断面）' });
+      (function () { var kk = Math.min(240 / (Lx || 2000), 0.12), cw = Math.max(16, (ax || 600) * kk); el.svg = el.svg.replace(/(<text x=")([\d.\-]+)(" y="18")/, function (m, a, x, c) { return a + (+x + cw / 2) + c; }); })();
+      if (!(Lx > 0 && Ly > 0)) return [el];
+      var k = Math.min(220 / Math.max(Lx, Ly), 0.2), w = Lx * k, h = Ly * k, x0 = 50, y0 = 24, s = '', i;
+      s += G.R(x0, y0, w, h, { fill: '#f4f1ea', w: 1.4 });
+      var cx = x0 + w / 2 + (+v.ex || 0) * k, cy = y0 + h / 2 - (+v.ey || 0) * k;
+      var cov = (+v.dt || 80) * k;
+      var nx = Math.min(30, Math.max(0, Math.round(v.nx || 0))), ny = Math.min(30, Math.max(0, Math.round(v.ny || 0)));
+      for (i = 0; i < nx; i++) { var yy = y0 + cov + (h - 2 * cov) * (nx === 1 ? 0.5 : i / (nx - 1)); s += G.L(x0 + cov, yy, x0 + w - cov, yy, { w: 0.6, c: '#5d6b77' }); }
+      for (i = 0; i < ny; i++) { var xx = x0 + cov + (w - 2 * cov) * (ny === 1 ? 0.5 : i / (ny - 1)); s += G.L(xx, y0 + cov, xx, y0 + h - cov, { w: 0.6, c: '#5d6b77' }); }
+      s += G.R(cx - ax * k / 2, cy - ay * k / 2, ax * k, ay * k, { fill: '#e9edf1', w: 1.4 }) + G.T(cx, cy + 4, '柱', { size: 10 });
+      s += G.dimH(x0, x0 + w, y0 + h + 22, 'Lx = ' + Lx) + G.dimV(x0 - 16, y0, y0 + h, 'Ly = ' + Ly);
+      s += G.T(x0 + w + 8, y0 + 12, 'X 方向 ' + v.nx + '-' + v.barx, { a: 'start', size: 10.5 }) + G.T(x0 + w + 8, y0 + 27, 'Y 方向 ' + v.ny + '-' + v.bary, { a: 'start', size: 10.5 });
+      if (v.ex || v.ey) s += G.T(x0 + w + 8, y0 + 42, '偏心 ex=' + (+v.ex || 0) + ' ey=' + (+v.ey || 0), { a: 'start', size: 10, c: '#5d6b77' });
+      return [el, { title: '配筋（平面）', svg: G.svg(x0 + w + 130, y0 + h + 34, s) }];
+    },
     inputs: [
       { h: '形状' },
       { key: 'Lx', label: '基礎スラブ X 辺長', sym: 'Lx', unit: 'mm', def: 2500 },

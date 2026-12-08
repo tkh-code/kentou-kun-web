@@ -51,6 +51,57 @@
       { key: 'Wa', label: '許容風圧力（正）', unit: 'N/m2', def: 2000, show: function (v) { return v.chk === '許容風圧力を入力'; } },
       { key: 'Wan', label: '許容風圧力（負、絶対値）', unit: 'N/m2', def: 2000, show: function (v) { return v.chk === '許容風圧力を入力'; } }
     ],
+    figure: function (v, K) {
+      var G = CHART.fig, outs = (K && K.outs) || {}, nf = function (x) { return String(+(+x).toPrecision(5)); }, wall = isWall(v), s = '', out = [];
+      var val = function (k) { return outs[k] && isFinite(outs[k].value) ? outs[k].value : null; };
+      var arrow = function (x1, y1, x2, y2) {
+        var a = Math.atan2(y2 - y1, x2 - x1), c = Math.cos(a), sn = Math.sin(a), hx = x2 - 7 * c, hy = y2 - 7 * sn;
+        return G.L(x1, y1, x2, y2, { w: 1.2 }) + G.P('M' + x2 + ' ' + y2 + 'L' + (hx - 3.5 * sn).toFixed(1) + ' ' + (hy + 3.5 * c).toFixed(1) + 'L' + (hx + 3.5 * sn).toFixed(1) + ' ' + (hy - 3.5 * c).toFixed(1) + 'Z', { fill: '#1f2a33', w: 0.5 });
+      };
+      var WP = val('WP'), WN = val('WN'), W = 440, Hh = 250, gy = 215;
+      if (wall) {
+        var hp = 160, bx = 180, bw = 90, top = gy - hp, H = v.H > 0 ? v.H : 1, zy = gy - Math.min(Math.max(v.Z, 0), H * 1.1) / H * hp;
+        s += G.R(bx, top, bw, hp, { fill: '#f4f1ea' }) + G.L(bx - 30, gy, bx + bw + 60, gy, { w: 2 }) + G.T(bx + bw + 60, gy + 14, 'GL', { a: 'end', size: 10 });
+        s += G.R(bx + bw - 4, zy - 10, 8, 20, { fill: '#cfd6dc' }) + G.L(bx + bw + 4, zy, bx + bw + 40, zy, { w: 0.6, dash: '2 2', c: '#5d6b77' });
+        s += G.dimV(bx + bw + 76, top, gy, 'H = ' + nf(v.H) + ' m') + G.dimV(bx + bw + 40, zy, gy, 'Z = ' + nf(v.Z) + ' m');
+        for (var i = 0; i < 3; i++) { var ay = top + 30 + i * 50; s += arrow(30, ay, bx - 8, ay); }
+        s += G.T(30, top + 12, '風  V0 = ' + nf(v.V0) + ' m/s', { a: 'start', size: 10.5 });
+        for (var j = 0; j < 3; j++) { var by = top + 30 + j * 50; s += arrow(bx + bw + 2, by, bx + bw + 24, by); }
+        s += G.T(bx + bw / 2, top - 8, '帳壁の風圧力（' + (WP != null ? '正 ' + nf(WP) + ' N/m2' : '正') + '、' + (WN != null ? '負 ' + nf(WN) + ' N/m2' : '負') + '）', { size: 10.5 });
+                s += G.T(bx + bw / 2, gy + 30, '粗度区分 ' + v.rough + '、' + v.type + '、負圧の部位：' + String(v.wneg).replace(/（.*/, ''), { size: 10, c: '#5d6b77' });
+        out.push({ title: '建物の高さ H と検討部位の高さ Z（帳壁）', svg: G.svg(W, Hh, s) });
+      } else {
+        var th = v.theta, tr = Math.min(Math.max(th, 0), 60) * Math.PI / 180, bw2 = 200, bx2 = 120, wh = 70, half = bw2 / 2, rise = Math.max(2, Math.tan(tr) * half);
+        if (rise > 80) rise = 80;
+        var top2 = gy - wh;
+        s += G.R(bx2, top2, bw2, wh, { fill: '#f4f1ea' }) + G.L(bx2 - 30, gy, bx2 + bw2 + 30, gy, { w: 2 });
+        s += G.P('M' + (bx2 - 10) + ' ' + top2 + 'L' + (bx2 + half) + ' ' + (top2 - rise) + 'L' + (bx2 + bw2 + 10) + ' ' + top2, { w: 2 });
+        s += G.L(bx2 + half, top2 - rise, bx2 + half, top2, { w: 0.5, dash: '3 3', c: '#9aa5af' });
+        s += G.L(bx2 - 10, top2, bx2 + bw2 + 10, top2, { w: 0.5, dash: '3 3', c: '#9aa5af' });
+        s += G.T(bx2 + 14, top2 - 6, 'θ = ' + nf(th) + '°', { a: 'start', size: 10.5 });
+        s += G.dimV(bx2 + bw2 + 36, top2 - rise, gy, 'H = ' + nf(v.H) + ' m（高さと軒高の平均）');
+        for (var k = 0; k < 4; k++) { var px = bx2 + 14 + k * 46, py = top2 - ((px - (bx2 - 10)) / (half + 10)) * rise; if (px > bx2 + half) py = top2 - rise + ((px - (bx2 + half)) / (half + 10)) * rise; s += arrow(px - 14, py - 38, px, py - 4); }
+        s += G.T(bx2 + half, top2 - rise - 30, '屋根面の風圧力（' + (WP != null ? '正 ' + nf(WP) + ' N/m2' : '正') + '、' + (WN != null ? '負 ' + nf(WN) + ' N/m2' : '負') + '）', { size: 10.5 });
+        s += G.T(bx2 + half, gy + 30, '負圧の部位：' + v.rneg + '、' + v.type, { size: 10, c: '#5d6b77' });
+        out.push({ title: '屋根の勾配 θ と建物の高さ H', svg: G.svg(W + 40, Hh, s) });
+      }
+      if (glass(v)) {
+        var g = '', k1 = 7, t1 = v.t1 || 0, t2 = v.gkosei === KOSEI[0] ? 0 : (v.t2 || 0), gx = 30, gh = 90, gyy = 30, gap = 14;
+        g += G.T(gx, 18, v.gkind + '／' + v.gkosei, { a: 'start', size: 10.5 });
+        g += G.R(gx, gyy, t1 * k1, gh, { fill: '#dbe7f2' });
+        var xe = gx + t1 * k1;
+        if (t2 > 0) {
+          if (v.gkosei === KOSEI[2]) { g += G.L(xe, gyy + 4, xe, gyy + gh - 4, { w: 0.5, dash: '2 2' }) + G.T(xe + gap / 2, gyy + gh + 14, '中空層', { size: 9.5, c: '#5d6b77' }); xe += gap; }
+          g += G.R(xe, gyy, t2 * k1, gh, { fill: '#dbe7f2' }); xe += t2 * k1;
+        }
+        g += G.T(gx + t1 * k1 / 2, gyy + gh + 36, 't1 = ' + nf(t1) + (t2 > 0 ? '  t2 = ' + nf(t2) : '') + ' mm', { a: 'start', size: 10.5 });
+        var side = Math.max(30, Math.min(110, Math.sqrt(v.A > 0 ? v.A : 1) * 50)), ex = xe + 90;
+        g += G.R(ex, gyy, side, side * 0.9, { fill: '#eef3f8' }) + G.L(ex, gyy, ex + side, gyy + side * 0.9, { w: 0.5, c: '#9aa5af' }) + G.L(ex + side, gyy, ex, gyy + side * 0.9, { w: 0.5, c: '#9aa5af' });
+        g += G.T(ex + side / 2, gyy + side * 0.9 + 16, 'A = ' + nf(v.A) + ' m2（見付）', { size: 10.5 });
+        out.push({ title: 'ガラスの構成（断面は厚さを拡大）と見付', svg: G.svg(Math.max(ex + side + 30, 380), gyy + gh + 46, g) });
+      }
+      return out;
+    },
     calc: function (v, K) {
       var H = v.H, rg = v.rough, wall = isWall(v);
       if (!(H > 0 && v.V0 > 0)) K.stop('H・V0 が未入力');

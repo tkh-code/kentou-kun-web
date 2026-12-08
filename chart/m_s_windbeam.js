@@ -14,6 +14,12 @@
   CHART.register({
     id: 's_windbeam', group: 'S', no: '4-3', title: '耐風梁の設計',
     ref: 'S規準 2005（5.7〜5.9・表5.2）、チャート8 マニュアル 4-3',
+    figure: function (v) {
+      var G = CHART.fig;
+      return [G.beam({ sup: 'simple', L: v.L, w: +v.wx ? 'wx = ' + v.wx + ' kN/m（' + (v.tx || '') + '）' : null, P: +v.Px ? 'Px = ' + v.Px + ' kN' : null, title: '強軸方向のモデル（単純梁）' }),
+        G.beam({ sup: 'simple', L: v.L, w: +v.wy ? 'wy = ' + v.wy + ' kN/m（' + (v.ty || '') + '）' : null, marks: v.ns === '1か所' ? ['', '中間支点', ''] : v.ns === '2か所' ? ['', '中間支点', '中間支点', ''] : null, title: '弱軸方向のモデル（中間支点：' + (v.ns || 'なし') + '）' }),
+        G.steelSec(v.sec, '断面')];
+    },
     inputs: [
       { h: '基本' },
       { key: 'L', label: 'スパン（強軸方向の支点間）', sym: 'L', unit: 'm', def: 6.0 },

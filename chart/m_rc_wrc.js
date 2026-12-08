@@ -155,6 +155,42 @@
   C.register({
     id: 'rc_wrc', group: 'RC', no: '3-22', title: '壁式RC造の設計',
     ref: '壁式鉄筋コンクリート造設計・計算規準（2015）6.3.2・9.1・9.2・9.5・9.6・10.1.1（現場打ち）',
+    figure: function (v, K) {
+      var G = CHART.fig, s = '', out = [], i;
+      if (isQ(v)) {
+        var ws = String(v.walls || '').split(/[\n;]/).map(function (x) { return x.trim().split(/[,，、\t\s]+/).map(Number); }).filter(function (a) { return a.length >= 2 && a[0] > 0 && a[1] > 0; });
+        if (!ws.length) return [{ title: '耐力壁', svg: G.svg(200, 40, G.T(100, 24, '耐力壁を入力')) }];
+        var tot = 0, tmax = 0; ws.forEach(function (a) { tot += a[0]; tmax = Math.max(tmax, a[1]); });
+        var gap = 14, k = Math.min(0.2, (320 - gap * (ws.length - 1)) / tot), x = 20, y0 = 40;
+        ws.forEach(function (a) {
+          var w = a[0] * k, h = Math.max(6, a[1] * k * 3);
+          s += G.R(x, y0, w, h, { fill: a[0] < 450 ? '#fff' : '#d9dee3', w: 1.2 });
+          s += G.T(x + w / 2, y0 + h + 26, a[0] + '×' + a[1], { size: 9, rot: w < 44 ? -60 : 0, a: w < 44 ? 'end' : 'middle' });
+          x += w + gap;
+        });
+        s += G.T(20, 18, '耐力壁 ' + ws.length + ' 枚（平面、厚さ 3 倍、白は 450 未満）', { a: 'start', size: 10, c: '#5d6b77' });
+        s += G.T(20, y0 + 100, 'S = ' + v.Si + ' m2、h = ' + v.h + ' mm、' + (v.base === '地階' ? '地階' : '地上 ' + v.nfl + ' 階建の最上階から ' + v.flr + ' 階目'), { a: 'start', size: 10.5 });
+        return [{ title: '壁量の検討に入れる耐力壁', svg: G.svg(Math.max(380, x + 10), y0 + 114, s) }];
+      }
+      if (isW(v)) {
+        var l = +v.l || 0, t = +v.t || 0, h = +v.h || 3000;
+        var op = v.l0 > 0 && v.h0 > 0 ? [v.l0 / 1000, v.h0 / 1000] : null;
+        out.push(G.wall({ l: l / 1000, h: h / 1000, op: op, t: t, Q: 'QE', title: '耐力壁（立面）' }));
+        var k2 = 240 / (l || 1), w = l * k2, th = Math.max(14, t * k2 * 2), x0 = 40, y0 = 20, nE = Math.max(0, Math.round(v.nE || 0));
+        s += G.R(x0, y0, w, th, { fill: '#f4f1ea', w: 1.4 });
+        var r = Math.max(2.5, (rc.dia(String(v.barE || '')) || 16) * k2 / 2);
+        for (i = 0; i < Math.min(nE, 6); i++) { var yy = y0 + th * (nE === 1 ? 0.5 : 0.2 + 0.6 * i / (nE - 1)); s += G.C(x0 + (+v.dt || 60) * k2, yy, r, { fill: '#1f2a33', w: 0 }) + G.C(x0 + w - (+v.dt || 60) * k2, yy, r, { fill: '#1f2a33', w: 0 }); }
+        s += G.T(x0 + w / 2, y0 + th / 2 + 4, '横筋 ' + v.barH + '@' + v.sH + '（' + (v.dbl || '') + '）', { size: 10 });
+        s += G.T(x0 + w / 2, y0 + th + 16, '端部 ' + v.nE + '-' + v.barE + '（各端）', { size: 10, c: '#5d6b77' });
+        s += G.dimH(x0, x0 + w, y0 + th + 40, 'l = ' + l) + G.dimV(x0 - 14, y0, y0 + th, 't ' + t);
+        out.push({ title: '耐力壁の断面（平面）', svg: G.svg(x0 + w + 40, y0 + th + 52, s) });
+        return out;
+      }
+      var cov = Math.max(10, (+v.dtB || 60) - (rc.dia(String(v.barM || '')) || 19) / 2);
+      out.push(G.rcSec({ b: +v.b, D: +v.D, top: +v.nT || 0, bot: +v.nB || 0, dia: v.barM, cover: cov, st: (v.nW || 0) + '-' + v.barW + '@' + v.sW, title: '壁梁の断面' }));
+      out.push(G.beam({ sup: 'fixed', L: +v.L0 > 0 ? +v.L0 : undefined, marks: ['左端', '右端'], title: '壁梁（両端 M、内法スパン）' }));
+      return out;
+    },
     inputs: [
       { key: 'kind', label: '検討', type: 'sel', def: QTY, options: [QTY, WALL, BEAM] },
       { key: 'nfl', label: '地階を除く階数', def: 5, show: isQ },

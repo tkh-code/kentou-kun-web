@@ -41,6 +41,47 @@
       { key: 'ox', label: 'X 方向のその他の壁（t, l, 本数）', type: 'text', def: '200, 620' },
       { key: 'oy', label: 'Y 方向のその他の壁（t, l, 本数）', type: 'text', def: '200, 620' }
     ],
+    figure: function (v, K) {
+      var G = CHART.fig, K0 = new CHART.Calc(), outs = (K && K.outs) || {}, nf = function (x) { return String(+(+x).toPrecision(5)); }, out = [], cs, d3 = ['X', 'Y'];
+      var card = function (m) { return [{ title: '壁・柱の一覧', svg: G.svg(300, 50, G.T(150, 30, m)) }]; };
+      try { cs = rows(v.col, K0, '柱', 2, 3); } catch (e) { return card('柱の入力を確認してください'); }
+      var all = [];
+      var data = d3.map(function (d) {
+        var ws, os;
+        try { ws = rows(v['w' + d.toLowerCase()], K0, 'w', 2, 4); os = rows(v['o' + d.toLowerCase()], K0, 'o', 2, 3); } catch (e) { return null; }
+        return { d: d, ws: ws, os: os };
+      });
+      if (!data[0] || !data[1]) return card('壁の入力を確認してください');
+      data.forEach(function (o) { o.ws.forEach(function (a) { all.push(a[1]); }); o.os.forEach(function (a) { all.push(a[1]); }); });
+      var lmax = Math.max.apply(null, all.concat([1])), x0 = 120, bw = 260, k = bw / lmax, rh = 18;
+      data.forEach(function (o) {
+        var s = '', y = 24, cnt = 0, d = o.d;
+        o.ws.forEach(function (a, i) {
+          var l = a[1] * k, op = (a[2] || 0) * k;
+          s += G.T(x0 - 8, y + rh / 2 + 1, '耐力壁 ' + (i + 1), { a: 'end', size: 10.5 }) + G.R(x0, y, l, rh - 6, { fill: '#cfd6dc' });
+          if (op > 0) s += G.R(x0 + l - op, y, op, rh - 6, { fill: '#fff', w: 0.8 });
+          s += G.T(x0 + l + 6, y + rh / 2 + 1, 't' + nf(a[0]) + ' × l' + nf(a[1]) + (a[2] ? '（開口 ' + nf(a[2]) + '）' : '') + (a[3] ? ' ' + nf(a[3]) + '°' : ''), { a: 'start', size: 10 });
+          y += rh; cnt++;
+        });
+        o.os.forEach(function (a, i) {
+          var l = a[1] * k, nn = a.length > 2 ? a[2] : 1;
+          s += G.T(x0 - 8, y + rh / 2 + 1, 'その他の壁 ' + (i + 1), { a: 'end', size: 10.5 }) + G.R(x0, y, l, rh - 6, { fill: '#fff' });
+          s += G.T(x0 + l + 6, y + rh / 2 + 1, 't' + nf(a[0]) + ' × l' + nf(a[1]) + ' ×' + nn + ' 枚', { a: 'start', size: 10 });
+          y += rh; cnt++;
+        });
+        cs.forEach(function (a, i) {
+          var nn = a.length > 2 ? a[2] : 1, wx = Math.max(3, a[0] * k), wy = Math.max(3, a[1] * k);
+          s += G.T(x0 - 8, y + rh / 2 + 1, '柱 ' + (i + 1), { a: 'end', size: 10.5 }) + G.R(x0, y, wx, Math.min(rh - 6, wy), { fill: '#1f2a33' });
+          s += G.T(x0 + wx + 6, y + rh / 2 + 1, nf(a[0]) + ' × ' + nf(a[1]) + ' ×' + nn + ' 本', { a: 'start', size: 10 });
+          y += rh;
+        });
+        var L = outs['L' + d], R = outs.R, q = outs['q' + d];
+        s += G.dimH(x0, x0 + lmax * k, y + 14, 'スケール：l = ' + nf(lmax) + ' mm');
+        if (L && R) s += G.T(x0 - 100, y + 38, d + ' 方向　左辺 ' + nf(L.value / 1000) + ' kN ／ 右辺 ' + nf(R.value / 1000) + ' kN' + (q ? ' ＝ ' + nf(q.value) : ''), { a: 'start', size: 10.5 });
+        out.push({ title: d + ' 方向の耐力壁・その他の壁・柱（長さは壁長 l に比例、白抜き部は開口）', svg: G.svg(560, y + 50, s) });
+      });
+      return out;
+    },
     calc: function (v, K) {
       if (!(v.Fc > 0 && v.Z > 0 && v.beta > 0 && v.W > 0)) K.stop('Fc・Z・β・W を入力');
       var src = v.kind === 'SRC造', kc = src ? 1.0 : 0.7;

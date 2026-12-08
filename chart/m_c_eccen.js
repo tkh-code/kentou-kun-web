@@ -53,6 +53,54 @@
       { key: 'dY', label: 'Y 方向の層間変位', sym: 'δy', unit: 'mm', def: 0 },
       { key: 'rlim', label: '層間変形角の制限 1/', def: 200 }
     ],
+    figure: function (v, K) {
+      var G = CHART.fig, wall = wallMode(v), K0 = new CHART.Calc(), outs = (K && K.outs) || {}, EX, EY, nf = function (x) { return String(+(+x).toPrecision(5)); };
+      try { EX = parseEl(wall ? v.ex : v.dx, wall, K0, 'X'); EY = parseEl(wall ? v.ey : v.dy, wall, K0, 'Y'); } catch (e) { return [{ title: '耐震要素の配置', svg: G.svg(300, 50, G.T(150, 30, '耐震要素の入力を確認してください')) }]; }
+      if (!EX.length || !EY.length) return [{ title: '耐震要素の配置', svg: G.svg(300, 50, G.T(150, 30, 'X・Y 両方向の要素を入力してください')) }];
+      var val = function (k) { return outs[k] && isFinite(outs[k].value) ? outs[k].value : null; };
+      var XG = null, YG = null, XK = val('XK'), YK = val('YK');
+      if (v.gmode === '直接入力') { XG = v.XG; YG = v.YG; }
+      else { var sn = 0, sx = 0, sy = 0; String(v.Ns || '').split(/[;；\n]/).forEach(function (t) { var a = t.trim().split(/[,，\s]+/).map(Number); if (a.length === 3 && a.every(isFinite)) { sn += a[2]; sx += a[0] * a[2]; sy += a[1] * a[2]; } }); if (sn > 0) { XG = sx / sn; YG = sy / sn; } }
+      var cx = EY.map(function (e) { return e.c; }), cy = EX.map(function (e) { return e.c; });
+      [XG, XK].forEach(function (a) { if (a != null) cx.push(a); }); [YG, YK].forEach(function (a) { if (a != null) cy.push(a); });
+      var x0 = Math.min.apply(null, cx), x1 = Math.max.apply(null, cx), y0 = Math.min.apply(null, cy), y1 = Math.max.apply(null, cy);
+      var spX = (x1 - x0) || 1, spY = (y1 - y0) || 1;
+      var lx = EX.map(function (e) { return wall ? e.l / 1000 : spX * 0.4; }), ly = EY.map(function (e) { return wall ? e.l / 1000 : spY * 0.4; });
+      var xm = (x0 + x1) / 2, ym = (y0 + y1) / 2;
+      var bx0 = Math.min(x0, xm - Math.max.apply(null, lx) / 2), bx1 = Math.max(x1, xm + Math.max.apply(null, lx) / 2);
+      var by0 = Math.min(y0, ym - Math.max.apply(null, ly) / 2), by1 = Math.max(y1, ym + Math.max.apply(null, ly) / 2);
+      var W = 560, H = 360, pl = 120, pr = 120, pt = 20, pb = 92;
+      var sc = Math.min((W - pl - pr) / ((bx1 - bx0) || 1), (H - pt - pb) / ((by1 - by0) || 1));
+      var ox = pl + ((W - pl - pr) - (bx1 - bx0) * sc) / 2, oy = pt + ((H - pt - pb) - (by1 - by0) * sc) / 2;
+      var X = function (x) { return ox + (x - bx0) * sc; }, Y = function (y) { return oy + (by1 - y) * sc; };
+      var s = '';
+      EX.forEach(function (e) { s += G.L(X(bx0), Y(e.c), X(bx1), Y(e.c), { w: 0.5, dash: '4 3', c: '#9aa5af' }) + G.T(X(bx0) - 6, Y(e.c) + 4, 'Y=' + nf(e.c) + (wall ? '  t' + nf(e.t) + '×' + nf(e.l) + (e.op ? '−' + nf(e.op) : '') : '  D=' + nf(e.D)), { a: 'end', size: 9.5 }); });
+      EY.forEach(function (e, i) { var dy = (i % 2) * 24; s += G.L(X(e.c), Y(by0), X(e.c), Y(by1), { w: 0.5, dash: '4 3', c: '#9aa5af' }) + G.T(X(e.c), Y(by0) + 14 + dy, 'X=' + nf(e.c), { size: 9.5 }) + G.T(X(e.c), Y(by0) + 26 + dy, wall ? 't' + nf(e.t) + '×' + nf(e.l) + (e.op ? '−' + nf(e.op) : '') : 'D=' + nf(e.D), { size: 9, c: '#5d6b77' }); });
+      EX.forEach(function (e, i) {
+        var a = X(xm - lx[i] / 2), b = X(xm + lx[i] / 2);
+        s += G.L(a, Y(e.c), b, Y(e.c), { w: 4 });
+      });
+      EY.forEach(function (e, i) {
+        var a = Y(ym - ly[i] / 2), b = Y(ym + ly[i] / 2);
+        s += G.L(X(e.c), a, X(e.c), b, { w: 4 });
+      });
+      var lxp = W - pr + 10, gy = XG != null && YG != null ? Y(YG) : 0, ky = XK != null && YK != null ? Y(YK) : 0;
+      if (gy && ky && Math.abs(gy - ky) < 16) { if (gy <= ky) { gy -= 8; ky += 8; } else { gy += 8; ky -= 8; } }
+      if (XG != null && YG != null) s += G.C(X(XG), Y(YG), 4.5, { fill: '#1f2a33' }) + G.L(X(XG) + 5, Y(YG), lxp - 3, gy, { w: 0.6 }) + G.T(lxp, gy + 4, 'G (' + nf(XG) + ', ' + nf(YG) + ')', { a: 'start', size: 10.5 });
+      if (XK != null && YK != null) s += G.L(X(XK) - 7, Y(YK), X(XK) + 7, Y(YK), { w: 1.6 }) + G.L(X(XK), Y(YK) - 7, X(XK), Y(YK) + 7, { w: 1.6 }) + G.C(X(XK), Y(YK), 7, { w: 0.8 }) + G.L(X(XK) + 7, Y(YK), lxp - 3, ky, { w: 0.6 }) + G.T(lxp, ky + 4, 'K (' + nf(XK) + ', ' + nf(YK) + ')', { a: 'start', size: 10.5 });
+      s += G.L(10, H - 30, 40, H - 30, { w: 1 }) + G.T(44, H - 26, 'X', { a: 'start' }) + G.L(10, H - 30, 10, H - 60, { w: 1 }) + G.T(10, H - 64, 'Y');
+      s += G.T(W / 2 + 40, H - 6, '太線＝' + (wall ? '耐力壁（t×l−開口、mm）' : '耐震要素（D）') + '。壁の長さ方向の位置は模式', { size: 9.5, c: '#5d6b77' });
+      var out = [{ title: '耐震要素の平面（G 重心・K 剛心）', svg: G.svg(W, H, s) }];
+      if (v.h > 0 && (v.dX > 0 || v.dY > 0)) {
+        var t = '', fx = 90, fw = 90, fh = 120, fy = 36, dd = 22, dv = v.dX > 0 ? v.dX : v.dY;
+        t += G.L(fx - 20, fy + fh, fx + fw + 40, fy + fh, { w: 2 }) + G.L(fx, fy + fh, fx + dd, fy, { w: 2 }) + G.L(fx + fw, fy + fh, fx + fw + dd, fy, { w: 2 }) + G.L(fx + dd, fy, fx + fw + dd, fy, { w: 2 });
+        t += G.L(fx, fy, fx + fw, fy, { w: 0.6, dash: '3 3', c: '#9aa5af' }) + G.dimV(fx - 22, fy, fy + fh, 'h = ' + nf(v.h) + ' mm');
+        t += G.dimH(fx, fx + dd, fy - 10, 'δ = ' + nf(dv) + ' mm');
+        t += G.T(fx + fw + 50, fy + 60, 'δ/h = 1/' + nf(v.h / dv) + '（制限 1/' + nf(v.rlim) + '）', { a: 'start' });
+        out.push({ title: '層間変形角（' + (v.dX > 0 ? 'X' : 'Y') + ' 方向）', svg: G.svg(420, fy + fh + 30, t) });
+      }
+      return out;
+    },
     calc: function (v, K) {
       var wall = wallMode(v), uD = wall ? 'mm²' : 'kN/mm';
       var EX = parseEl(wall ? v.ex : v.dx, wall, K, 'X 方向の要素'), EY = parseEl(wall ? v.ey : v.dy, wall, K, 'Y 方向の要素');

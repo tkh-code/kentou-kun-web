@@ -29,6 +29,29 @@
   C.register({
     id: 'f_soldier', group: '基礎', no: '基-7', title: 'H鋼親杭横矢板土留め（自立式）',
     ref: '道路土工 仮設構造物工指針 2-9・2-12（自立式土留め）',
+    figure: function (v, K) {
+      var G = CHART.fig, H = +v.H || 0, Lr = +v.L || 0, s = '', out = [];
+      if (!(H > 0 && Lr > 0)) return [{ title: '土留め', svg: G.svg(200, 40, G.T(100, 24, '掘削深さ・根入れを入力')) }];
+      var tot = H + Lr, k = 200 / tot, xp = 110, y0 = 48, xe = 330, i;
+      var lay = String(v.layers || '').split(';').map(function (x) { return x.trim().split(/[,，、\s]+/); }).filter(function (a) { return a.length >= 2 && +a[1] > 0; });
+      var z0 = 0;
+      lay.forEach(function (a, j) {
+        var z1 = Math.min(+a[1], tot), hh = (z1 - z0) * k; if (hh <= 0) return;
+        s += G.R(xp, y0 + z0 * k, xe - xp, hh, { fill: j % 2 ? '#efe7d6' : '#f6f1e6', w: 0.5 }) + G.T(xe - 6, y0 + z0 * k + Math.min(13, hh - 2), a[0] + (a[2] ? ' N=' + a[2] : ''), { a: 'end', size: 10, c: '#5d6b77' });
+        z0 = z1;
+      });
+      s += G.R(30, y0 + H * k, xp - 30, Lr * k, { fill: '#f6f1e6', w: 0.5 });
+      s += G.L(30, y0 + H * k, xp, y0 + H * k, { w: 1.4 }) + G.L(xp, y0, xe, y0, { w: 1.4 });
+      s += G.T(32, y0 + H * k - 5, '掘削底面', { a: 'start', size: 10, c: '#5d6b77' });
+      s += G.R(xp - 5, y0 - 12, 10, tot * k + 12, { fill: '#cfd6dc', w: 1.2 });
+      for (i = 0; i < 6; i++) { var xx = xp + 14 + (xe - xp - 28) * i / 5; s += G.L(xx, y0 - 26, xx, y0 - 3, { w: 1 }) + G.P('M' + (xx - 3) + ' ' + (y0 - 8) + 'L' + xx + ' ' + (y0 - 2) + 'L' + (xx + 3) + ' ' + (y0 - 8) + 'Z', { fill: '#1f2a33', w: 0.5 }); }
+      s += G.L(xp + 14, y0 - 26, xe - 14, y0 - 26, { w: 1 }) + G.T(xp + 18, y0 - 31, 'q = ' + v.q + ' kN/m2', { a: 'start', size: 10.5 });
+      s += G.dimV(xp - 22, y0, y0 + H * k, 'H = ' + H + ' m') + G.dimV(xp - 22, y0 + H * k, y0 + tot * k, 'L = ' + Lr + ' m');
+      s += G.T(xp - 28, y0 + tot * k + 16, '親杭 @' + v.B0 + ' m', { a: 'end', size: 10.5 });
+      out.push({ title: '自立式土留め（断面）', svg: G.svg(xe + 20, y0 + tot * k + 26, s) });
+      out.push(G.steelSec(v.sec, '親杭の断面'));
+      return out;
+    },
     inputs: [
       { h: '形状' },
       { key: 'H', label: '掘削深さ', sym: 'H', unit: 'm', def: 3.8 },

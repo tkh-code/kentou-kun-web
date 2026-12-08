@@ -99,9 +99,73 @@
     return res;
   }
 
+  function figSlab(v) {
+  var G = C.fig, T = G.T, L = G.L, R = G.R, Cc = G.C, P = G.P, INK = '#1f2a33', MUTE = '#5d6b77', FILL = '#e9edf1';
+  var r = function (x) { return Math.round(x * 10) / 10; };
+  function arr(x1, y1, x2, y2, w) { var a = Math.atan2(y2 - y1, x2 - x1), h = 7; return L(x1, y1, x2, y2, { w: w || 1.6 }) + P('M' + r(x2 - h * Math.cos(a - 0.4)) + ' ' + r(y2 - h * Math.sin(a - 0.4)) + 'L' + r(x2) + ' ' + r(y2) + 'L' + r(x2 - h * Math.cos(a + 0.4)) + ' ' + r(y2 - h * Math.sin(a + 0.4)) + 'Z', { fill: INK, w: 0.6 }); }
+  function hatch(x1, y1, x2, y2, nx, ny) { var len = Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)) || 1, ux = (x2 - x1) / len, uy = (y2 - y1) / len, s = ''; for (var d = 0; d <= len; d += 7) { var px = x1 + ux * d, py = y1 + uy * d; s += L(px, py, px + nx * 7 + ux * 5, py + ny * 7 + uy * 5, { w: 0.8 }); } return s; }
+  function mom(cx, cy, rd, cw) { var a0 = -40 * Math.PI / 180, a1 = 220 * Math.PI / 180; if (!cw) { var t = a0; a0 = a1; a1 = t; } var x0 = cx + rd * Math.cos(a0), y0 = cy + rd * Math.sin(a0), x1 = cx + rd * Math.cos(a1), y1 = cy + rd * Math.sin(a1), ta = a1 + (cw ? 1 : -1) * Math.PI / 2, h = 6; return P('M' + r(x0) + ' ' + r(y0) + 'A' + rd + ' ' + rd + ' 0 1 ' + (cw ? 1 : 0) + ' ' + r(x1) + ' ' + r(y1), { w: 1.4 }) + P('M' + r(x1) + ' ' + r(y1) + 'L' + r(x1 - h * Math.cos(ta - 0.45)) + ' ' + r(y1 - h * Math.sin(ta - 0.45)) + 'L' + r(x1 - h * Math.cos(ta + 0.45)) + ' ' + r(y1 - h * Math.sin(ta + 0.45)) + 'Z', { fill: INK, w: 0.6 }); }
+  function pinS(x, y) { return P('M' + r(x) + ' ' + r(y) + 'L' + r(x - 8) + ' ' + r(y + 13) + 'H' + r(x + 8) + 'Z', { fill: '#fff' }) + L(x - 12, y + 13, x + 12, y + 13); }
+  function dia(n) { return C.rc.dia(n) || 0; }
+    var code = SUP[v.sup] || 'FFFF', cant = code === 'cant', one = code === 'one', out = [];
+    var lx = +v.Lx || 4, ly = +v.Ly || 6;
+    var kd = function (ch) { return ch === 'F' ? 'fix' : ch === 'P' ? 'pin' : 'free'; };
+    function edge(x1, y1, x2, y2, nx, ny, k) {
+      if (k === 'fix') return L(x1, y1, x2, y2, { w: 3.2 }) + hatch(x1, y1, x2, y2, nx, ny);
+      if (k === 'pin') return L(x1, y1, x2, y2, { w: 1.6 }) + L(x1 + nx * 4, y1 + ny * 4, x2 + nx * 4, y2 + ny * 4, { w: 0.8 });
+      return L(x1, y1, x2, y2, { w: 1, dash: '5 3' });
+    }
+    // 平面（短辺 Lx を縦に描く）
+    var s = '', x0 = 60, y0 = 26, w, h, eb, et, el, er;
+    if (cant) { w = 190; h = 80; eb = 'free'; et = 'free'; el = 'fix'; er = 'free'; }
+    else if (one) { w = 200; h = 110; eb = 'fix'; et = 'fix'; el = 'free'; er = 'free'; }
+    else { var k = Math.min(230 / ly, 130 / lx); w = ly * k; h = lx * k; eb = kd(code.charAt(0)); et = kd(code.charAt(1)); el = kd(code.charAt(2)); er = kd(code.charAt(3)); }
+    s += R(x0, y0, w, h, { fill: '#f4f1ea' });
+    s += edge(x0, y0 + h, x0 + w, y0 + h, 0, 1, eb) + edge(x0, y0, x0 + w, y0, 0, -1, et) + edge(x0, y0, x0, y0 + h, -1, 0, el) + edge(x0 + w, y0, x0 + w, y0 + h, 1, 0, er);
+    if (cant) {
+      s += G.dimH(x0, x0 + w, y0 + h + 24, 'Lx = ' + lx + ' m（張出し長さ）');
+      s += T(x0 + w / 2, y0 + h / 2 - 2, 't = ' + v.t + ' mm') + T(x0 + w / 2, y0 + h / 2 + 14, 'w = ' + v.w + ' kN/m²');
+      if (v.p) s += arr(x0 + w - 6, y0 + 8, x0 + w - 6, y0 + 30, 1.5) + T(x0 + w - 12, y0 + 22, 'p = ' + v.p + ' kN/m（先端）', { a: 'end', size: 10 });
+    } else {
+      s += G.dimV(x0 - 18, y0, y0 + h, 'Lx = ' + lx + ' m');
+      if (one) s += T(x0 + w / 2, y0 + h + 24, '長辺方向は十分長い（単位幅 1 m の帯で検討）', { size: 10.5 });
+      else s += G.dimH(x0, x0 + w, y0 + h + 24, 'Ly = ' + ly + ' m');
+      s += T(x0 + w / 2, y0 + h / 2 - 2, 't = ' + v.t + ' mm') + T(x0 + w / 2, y0 + h / 2 + 14, 'w = ' + v.w + ' kN/m²');
+    }
+    s += T(x0 + w + 10, y0 + 10, '太線：固定', { a: 'start', size: 10, c: MUTE }) + T(x0 + w + 10, y0 + 24, '二重線：ピン', { a: 'start', size: 10, c: MUTE }) + T(x0 + w + 10, y0 + 38, '破線：自由', { a: 'start', size: 10, c: MUTE });
+    out.push({ title: '平面（支持条件：' + v.sup + '）', svg: G.svg(x0 + w + 90, y0 + h + 40, s) });
+    // 断面：短辺方向の単位幅の帯
+    var s2 = '', X0 = 46, sp = 250, th = Math.max(14, Math.min(26, (+v.t || 180) / 9)), yy = 62, i;
+    var kl = cant ? 'F' : one ? 'F' : code.charAt(0), kr = cant ? 'R' : one ? 'F' : code.charAt(1);
+    for (i = 0; i <= 8; i++) s2 += arr(X0 + sp * i / 8, yy - 36, X0 + sp * i / 8, yy - 3, 1);
+    s2 += L(X0, yy - 36, X0 + sp, yy - 36, { w: 1 }) + T(X0 + sp / 2, yy - 42, 'w = ' + v.w + ' kN/m²（単位幅 1 m）');
+    s2 += R(X0, yy, sp, th, { fill: '#f4f1ea' });
+    function sup(x, ch, nx) {
+      if (ch === 'F') return L(x, yy - 8, x, yy + th + 8, { w: 3 }) + hatch(x, yy - 8, x, yy + th + 8, nx, 0);
+      if (ch === 'P') return pinS(x, yy + th);
+      return '';
+    }
+    s2 += sup(X0, kl, -1) + sup(X0 + sp, kr, 1);
+    var yt = yy + 5, yb2 = yy + th - 5;
+    if (cant) s2 += L(X0 + 4, yt, X0 + sp - 6, yt, { w: 2.6 });
+    else {
+      if (kl === 'F') s2 += L(X0 + 4, yt, X0 + sp * 0.3, yt, { w: 2.6 });
+      if (kr === 'F') s2 += L(X0 + sp * 0.7, yt, X0 + sp - 4, yt, { w: 2.6 });
+      s2 += L(X0 + sp * 0.08, yb2, X0 + sp * 0.92, yb2, { w: 2.6 });
+    }
+    s2 += G.dimH(X0, X0 + sp, yy + th + 34, 'Lx = ' + lx + ' m') + G.dimV(X0 + sp + 40, yy, yy + th, 't = ' + v.t);
+    var bs = function (b, s3) { return b + '@' + s3; };
+    s2 += T(X0, yy + th + 58, (cant ? '主筋' : '短辺方向筋') + '  端部 ' + bs(v.bxe, v.sxe) + ' ／ 中央 ' + bs(v.bxc, v.sxc), { a: 'start', size: 10.5 });
+    if (!cant && !one) s2 += T(X0, yy + th + 73, '長辺方向筋  端部 ' + bs(v.bye, v.sye) + ' ／ 中央 ' + bs(v.byc, v.syc), { a: 'start', size: 10.5 });
+    s2 += T(X0, yy + th + (cant || one ? 73 : 88), '太線：鉄筋（上端筋・下端筋）　dt = ' + v.dt + ' mm', { a: 'start', size: 10, c: MUTE });
+    out.push({ title: '断面（短辺方向の単位幅の帯）と配筋', svg: G.svg(X0 + sp + 70, yy + th + (cant || one ? 82 : 98), s2) });
+    return out;
+  }
+
   C.register({
     id: 'rc_slab', group: 'RC', no: '3-1', title: 'スラブの設計',
     ref: 'RC規準（2024）10条（10.1）（10.2）・13条（13.1）・18条、平12建告1459／チャート8 マニュアル 3-1',
+    figure: figSlab,
     inputs: [
       { h: '基本入力' },
       { key: 'sup', label: '支持条件', type: 'sel', def: '四辺固定', options: Object.keys(SUP) },

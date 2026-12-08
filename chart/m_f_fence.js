@@ -21,9 +21,38 @@
     return M;
   }
 
+/*FZ-BEGIN*/
+  function fzArr(x1, y1, x2, y2) {
+    var G = CHART.fig, a = Math.atan2(y2 - y1, x2 - x1), s = 7, co = Math.cos, si = Math.sin;
+    return G.L(x1, y1, x2, y2, { w: 1.4 }) + G.P('M' + x2 + ' ' + y2 + 'L' + (x2 - s * co(a - 0.4)) + ' ' + (y2 - s * si(a - 0.4)) + 'L' + (x2 - s * co(a + 0.4)) + ' ' + (y2 - s * si(a + 0.4)) + 'Z', { fill: '#1f2a33', w: 0.6 });
+  }
+  function fzRows(s) { return String(s == null ? '' : s).split(/[;；\n]/).map(function (t) { return t.trim(); }).filter(Boolean).map(function (t) { return t.split(/[,，、\s]+/).filter(function (x) { return x !== ''; }); }); }
+  function fzGround(x1, x2, y) { var G = CHART.fig, s = G.L(x1, y, x2, y, { w: 1.6 }); for (var x = x1 + 5; x < x2; x += 7) s += G.L(x, y, x - 5, y + 7, { w: 0.6 }); return s; }
+  function fzAdd(fig, extra) { return { title: fig.title, svg: fig.svg.replace(/<\/svg>$/, extra + '</svg>') }; }
+  function fzMom(x, y, r) { var G = CHART.fig; return G.P('M' + (x + r) + ' ' + y + 'A ' + r + ' ' + r + ' 0 1 1 ' + x + ' ' + (y - r), { w: 1.3 }) + G.P('M' + (x + 6) + ' ' + (y - r) + 'L' + (x - 1) + ' ' + (y - r - 4) + 'L' + (x - 1) + ' ' + (y - r + 4) + 'Z', { fill: '#1f2a33', w: 0.5 }); }
+  function fzFig(v) {
+    var G = CHART.fig, T = G.T, L = G.L, R = G.R, tw = +v.tw, H = +v.H, tb = +v.tb, b1 = +v.b1, b2 = +v.b2, h = +v.h, s = '', i;
+    var k = Math.min(0.11, 210 / (H + tb + 100)), xw = 150, yt = 50, ys = yt + H * k, yb = ys + tb * k, xl = xw - b1 * k, xr = xw + tw * k + b2 * k, yg = ys - h * k, xwr = xw + tw * k;
+    if (h > 0) s += R(xl, yg, xw - xl, ys - yg, { fill: '#efe7d6' }) + R(xwr, yg, xr - xwr, ys - yg, { fill: '#efe7d6' });
+    s += R(xw, yt, tw * k, H * k, { fill: '#e9edf1', w: 1.4 }) + R(xl, ys, xr - xl, tb * k, { fill: '#f4f1ea', w: 1.4 });
+    s += L(10, yg, xl, yg, { w: 0.8, dash: '6 3' }) + L(xr, yg, 260, yg, { w: 0.8, dash: '6 3' }) + T(12, yg - 3, 'GL', { a: 'start', size: 10 });
+    for (i = 0; i < 4; i++) { var yy = yt + 6 + (yg - yt - 12) * i / 3; s += fzArr(30, yy, xw - 2, yy); }
+    s += T(10, yt - 24, '地震：水平震度 k = ' + v.k, { a: 'start', size: 10.5 }) + T(10, yt - 10, '風：q·Cf = ' + v.q + '×' + v.Cf + ' N/m2', { a: 'start', size: 10.5 });
+    for (i = 0; i < 5; i++) { var xx = xl - 10 + (xr - xl + 20) * i / 4; s += fzArr(xx, yb + 28, xx, yb + 3); }
+    s += T((xl + xr) / 2, yb + 44, '接地圧（長期 fe = ' + v.fe + ' kN/m2）', { size: 10.5 });
+    s += G.dimV(xr + 34, yt, ys, 'H = ' + H) + T(xr + 42, (ys + yb) / 2 + 4, 'tb = ' + tb, { a: 'start', size: 10 });
+    s += T(xwr + 6, yt + 12, 'tw = ' + tw, { a: 'start', size: 10 });
+    if (h > 0) s += T(xl - 4, (yg + ys) / 2 + 4, 'h = ' + h, { a: 'end', size: 10 });
+    s += G.dimH(xl, xr, yb + 72, '') + T(xw + 4, yb + 86, 'b1 = ' + b1, { a: 'end', size: 10 }) + T(xwr - 4, yb + 86, 'b2 = ' + b2, { a: 'start', size: 10 });
+    s += T(10, yb + 106, '検討：壁脚部の曲げ／基礎スラブの曲げ（壁面位置）／転倒・接地圧', { a: 'start', size: 10, c: '#5d6b77' });
+    return [{ title: '塀の断面（幅 1 m あたり）', svg: G.svg(340, yb + 116, s) }];
+  }
+
+/*FZ-END*/
   C.register({
     id: 'f_fence', group: '基礎', no: '基-4', title: '塀の設計（風圧・偏心考慮）',
     ref: 'RC規準（2024）13条、平12建告1355・1454（風圧）',
+    figure: fzFig, /*FZ*/
     inputs: [
       { h: '形状' },
       { key: 'tw', label: '壁厚', sym: 'tw', unit: 'mm', def: 100 },

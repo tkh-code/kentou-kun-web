@@ -10,6 +10,12 @@
   C.register({
     id: 'f_mat', group: '基礎', no: '基-3', title: '耐圧板の設計',
     ref: 'RC規準（2024）10条（10.1）（10.2）・13条（13.1）',
+    figure: function (v, K) {
+      var G = CHART.fig, four = v.sup === 'four', lx = +v.lx || 3, ly = four ? (+v.ly || 6) : (+v.lx || 3) * 1.7;
+      var r = G.slab({ lx: lx, ly: Math.max(ly, lx), t: v.t, edges: four ? ['fix', 'fix', 'fix', 'fix'] : ['fix', 'free', 'fix', 'free'], title: '耐圧板（平面、接地圧 w = ' + v.w + ' kN/m2 を上向きに受ける）' });
+      if (!four) r.svg = r.svg.replace(/ly = [0-9.]+ m/, '一方向版（長辺側は略）');
+      return [r];
+    },
     inputs: [
       { h: '形状' },
       { key: 'sup', label: '支持条件', type: 'sel', def: 'four', options: [{ v: 'four', l: '四辺固定' }, { v: 'one', l: '二辺固定（短辺方向の一方向版）' }] },

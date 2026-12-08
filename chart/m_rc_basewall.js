@@ -178,9 +178,73 @@
     inputs.push({ key: 'pit_' + p.k, label: p.l + ' 間隔', unit: 'mm', def: 200 });
   });
 
+  function figBasewall(v) {
+  var G = C.fig, T = G.T, L = G.L, R = G.R, Cc = G.C, P = G.P, INK = '#1f2a33', MUTE = '#5d6b77', FILL = '#e9edf1';
+  var r = function (x) { return Math.round(x * 10) / 10; };
+  function arr(x1, y1, x2, y2, w) { var a = Math.atan2(y2 - y1, x2 - x1), h = 7; return L(x1, y1, x2, y2, { w: w || 1.6 }) + P('M' + r(x2 - h * Math.cos(a - 0.4)) + ' ' + r(y2 - h * Math.sin(a - 0.4)) + 'L' + r(x2) + ' ' + r(y2) + 'L' + r(x2 - h * Math.cos(a + 0.4)) + ' ' + r(y2 - h * Math.sin(a + 0.4)) + 'Z', { fill: INK, w: 0.6 }); }
+  function hatch(x1, y1, x2, y2, nx, ny) { var len = Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)) || 1, ux = (x2 - x1) / len, uy = (y2 - y1) / len, s = ''; for (var d = 0; d <= len; d += 7) { var px = x1 + ux * d, py = y1 + uy * d; s += L(px, py, px + nx * 7 + ux * 5, py + ny * 7 + uy * 5, { w: 0.8 }); } return s; }
+  function mom(cx, cy, rd, cw) { var a0 = -40 * Math.PI / 180, a1 = 220 * Math.PI / 180; if (!cw) { var t = a0; a0 = a1; a1 = t; } var x0 = cx + rd * Math.cos(a0), y0 = cy + rd * Math.sin(a0), x1 = cx + rd * Math.cos(a1), y1 = cy + rd * Math.sin(a1), ta = a1 + (cw ? 1 : -1) * Math.PI / 2, h = 6; return P('M' + r(x0) + ' ' + r(y0) + 'A' + rd + ' ' + rd + ' 0 1 ' + (cw ? 1 : 0) + ' ' + r(x1) + ' ' + r(y1), { w: 1.4 }) + P('M' + r(x1) + ' ' + r(y1) + 'L' + r(x1 - h * Math.cos(ta - 0.45)) + ' ' + r(y1 - h * Math.sin(ta - 0.45)) + 'L' + r(x1 - h * Math.cos(ta + 0.45)) + ' ' + r(y1 - h * Math.sin(ta + 0.45)) + 'Z', { fill: INK, w: 0.6 }); }
+  function pinS(x, y) { return P('M' + r(x) + ' ' + r(y) + 'L' + r(x - 8) + ' ' + r(y + 13) + 'H' + r(x + 8) + 'Z', { fill: '#fff' }) + L(x - 12, y + 13, x + 12, y + 13); }
+  function dia(n) { return C.rc.dia(n) || 0; }
+    var cd = cond(v.cond) || CONDS[0], H = +v.H || 4, out = [], s = '';
+    var wt, wb, auto = v.lmode !== 'direct', hs = +v.hs || 0, water = auto && v.water === '1';
+    if (!auto) { wt = v.wt; wb = v.wb; }
+    else {
+      var zw = water ? hs - v.hw : 1e9, g2 = water ? v.gs - 10 : v.gs;
+      var qf = function (y) { var z = y + hs; if (z < 0) return 0; var z1 = Math.min(z, zw), z2 = Math.max(0, z - zw); return v.KA * (v.q + v.gs * z1 + g2 * z2) + (water ? 10 * z2 : 0); };
+      wt = qf(0); wb = qf(H);
+    }
+    var rd = function (x) { return Math.round(x * 10) / 10; };
+    var kk = 150 / H, y0 = 56, x = 150, tw = 22, yb = y0 + H * kk;
+    // 壁（鉛直断面）
+    s += R(x - tw / 2, y0, tw, H * kk, { fill: '#f4f1ea', w: 1.4 });
+    var top = cd.top, bot = cd.bot || 'fix';
+    function end(y, kind, dir) {
+      if (kind === 'fix') return L(x - 30, y, x + 30, y, { w: 2.6 }) + hatch(x - 30, y, x + 30, y, 0, dir);
+      if (kind === 'pin') return P('M' + x + ' ' + y + 'L' + (x - 9) + ' ' + (y + dir * 14) + 'H' + (x + 9) + 'Z', { fill: '#fff' }) + L(x - 14, y + dir * 14, x + 14, y + dir * 14);
+      return T(x, y + dir * 12, '自由', { size: 10, c: MUTE });
+    }
+    s += end(y0, top, -1) + end(yb, bot, 1);
+    // 土圧・水圧（右側から作用）
+    var wmax = Math.max(Math.abs(wt), Math.abs(wb), 1e-6), sc = 70 / wmax, xe = x + tw / 2 + 4, i;
+    if (wt || wb) {
+      var xt = xe + 8 + Math.abs(wt) * sc, xbt = xe + 8 + Math.abs(wb) * sc;
+      s += P('M' + (xe + 8) + ' ' + y0 + 'L' + r(xt) + ' ' + y0 + 'L' + r(xbt) + ' ' + yb + 'L' + (xe + 8) + ' ' + yb + 'Z', { fill: '#eef2f7', w: 1 });
+      for (i = 0; i <= 5; i++) { var yy = y0 + H * kk * i / 5, xx = xe + 8 + (Math.abs(wt) + (Math.abs(wb) - Math.abs(wt)) * i / 5) * sc; if (xx - xe > 12) s += arr(xx, yy, xe, yy, 1); }
+      s += T(xt + 4, y0 + 18, 'wt = ' + rd(wt) + ' kN/m²', { a: 'start', size: 10.5 }) + T(xbt + 4, yb + 4, 'wb = ' + rd(wb) + ' kN/m²', { a: 'start', size: 10.5 });
+    }
+    // 地表面・水位
+    var ygl = y0 - hs * kk;
+    if (auto && hs > 0) { s += L(x + tw / 2, ygl, x + 150, ygl, { w: 0.8, dash: '6 3' }) + T(x + 154, ygl + 4, 'GL', { a: 'start', size: 10 }) + G.dimV(x + 60, ygl, y0, 'hs = ' + hs + ' m'); }
+    else if (auto && hs < 0) { s += L(x + tw / 2, ygl, x + 150, ygl, { w: 0.8, dash: '6 3' }) + T(x + 154, ygl + 4, 'GL（壁上辺より ' + (-hs) + ' m 下）', { a: 'start', size: 10 }); }
+    else if (auto) s += L(x + tw / 2, y0, x + 150, y0, { w: 0.8, dash: '6 3' }) + T(x + 154, y0 + 4, 'GL', { a: 'start', size: 10 });
+    if (auto && v.q) { var yq = Math.min(ygl, y0); for (i = 0; i < 5; i++) s += arr(x + 20 + i * 20, yq - 26, x + 20 + i * 20, yq - 3, 1); s += L(x + 20, yq - 26, x + 100, yq - 26, { w: 1 }) + T(x + 60, yq - 32, 'q = ' + v.q + ' kN/m²', { size: 10.5 }); }
+    if (water) { var yw = y0 - v.hw * kk; s += L(x + tw / 2, yw, x + 150, yw, { w: 0.8, dash: '2 2' }) + T(x + 154, yw + 14, '水位', { a: 'start', size: 10, c: MUTE }); }
+    s += G.dimV(x - 50, y0, yb, 'H = ' + H + ' m') + T(x - tw / 2 - 6, (y0 + yb) / 2, 't = ' + v.t, { a: 'middle', size: 10.5, rot: -90 });
+    var hh = yb + 40;
+    var bs = function (p) { return v['bar_' + p] + '@' + v['pit_' + p]; };
+    s += T(14, hh + 14, '引張側 縦筋  上部 ' + bs('vt') + ' ／ 中央 ' + bs('vc') + ' ／ 下部 ' + bs('vb'), { a: 'start', size: 10.5 }) + T(14, hh + 30, '引張側 横筋  端部 ' + bs('he') + ' ／ 中央 ' + bs('hc'), { a: 'start', size: 10.5 });
+    out.push({ title: '壁の鉛直断面（' + cd.l + '、右側から土圧）', svg: G.svg(420, hh + 40, s) });
+    if (cd.two) {
+      var Lw = +v.L || 6, k2 = Math.min(240 / Lw, 150 / H), w = Lw * k2, h = H * k2, X0 = 56, Y0 = 26, s2 = '';
+      var edge = function (x1, y1, x2, y2, nx, ny, kd) {
+        if (kd === 'fix') return L(x1, y1, x2, y2, { w: 3.2 }) + hatch(x1, y1, x2, y2, nx, ny);
+        if (kd === 'pin') return L(x1, y1, x2, y2, { w: 1.6 }) + L(x1 + nx * 4, y1 + ny * 4, x2 + nx * 4, y2 + ny * 4, { w: 0.8 });
+        return L(x1, y1, x2, y2, { w: 1, dash: '5 3' });
+      };
+      s2 += R(X0, Y0, w, h, { fill: '#f4f1ea' }) + edge(X0, Y0 + h, X0 + w, Y0 + h, 0, 1, 'fix') + edge(X0, Y0, X0, Y0 + h, -1, 0, 'fix') + edge(X0 + w, Y0, X0 + w, Y0 + h, 1, 0, 'fix') + edge(X0, Y0, X0 + w, Y0, 0, -1, top);
+      s2 += T(X0 + w / 2, Y0 + h / 2 - 2, 't = ' + v.t + ' mm') + T(X0 + w / 2, Y0 + h / 2 + 14, '土圧 wt ' + rd(wt) + ' → wb ' + rd(wb) + ' kN/m²', { size: 10.5 });
+      s2 += G.dimH(X0, X0 + w, Y0 + h + 24, 'L = ' + Lw + ' m') + G.dimV(X0 - 18, Y0, Y0 + h, 'H = ' + H + ' m');
+      s2 += T(X0 + w + 10, Y0 + 10, '太線：固定', { a: 'start', size: 10, c: MUTE }) + T(X0 + w + 10, Y0 + 24, top === 'pin' ? '二重線：ピン（上辺）' : top === 'free' ? '破線：自由（上辺）' : '上辺：固定', { a: 'start', size: 10, c: MUTE });
+      out.push({ title: '壁板の立面（二方向版：左右・下辺固定、上辺 ' + (top === 'fix' ? '固定' : top === 'pin' ? 'ピン' : '自由') + '）', svg: G.svg(X0 + w + 130, Y0 + h + 40, s2) });
+    }
+    return out;
+  }
+
   C.register({
     id: 'rc_basewall', group: 'RC', no: '3-16', title: '地下外壁の設計',
     ref: 'チャート8 マニュアル 3-16／RC規準 13条（13.1）',
+    figure: figBasewall,
     inputs: inputs,
     calc: function (v, K) {
       var cd = cond(v.cond); if (!cd) K.stop('拘束条件が未対応: ' + v.cond);

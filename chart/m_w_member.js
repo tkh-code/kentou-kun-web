@@ -13,6 +13,22 @@
   C.register({
     id: 'w_member', group: '木造', no: '木-2', title: '木部材の設計（柱・引張材）',
     ref: '木質構造設計規準 2006、平12建告1452、令43・95',
+    figure: function (v) {
+      var G = CHART.fig, T = G.T, L = G.L, R = G.R, P = G.P, ok = function (x, d) { x = +x; return x > 0 ? x : d; };
+      var Lm = ok(v.L, 3), s = '', x = 190, y1 = 50, y2 = 210;
+      s += R(x - 9, y1, 18, y2 - y1, { fill: '#e8d9c0' });
+      s += L(x - 16, y2, x + 16, y2, { w: 2 }) + L(x - 12, y2 + 4, x + 12, y2 + 4, { w: 0.8 });
+      s += L(x, y1 - 32, x, y1 - 2, { w: 2 }) + P('M' + (x - 5) + ' ' + (y1 - 10) + 'L' + x + ' ' + (y1 - 1) + 'L' + (x + 5) + ' ' + (y1 - 10) + 'Z', { fill: '#1f2a33' });
+      var N = [].concat(v.N || []);
+      s += T(x + 8, y1 - 18, 'N = ' + (N[0] != null ? N[0] : '') + '（長期）/ ' + (N[1] != null ? N[1] : '') + '（短期）kN', { a: 'start', size: 10.5 });
+      if (v.wind === 'する') {
+        for (var i = 0; i < 6; i++) { var yy = y1 + 10 + i * 24; s += L(x - 90, yy, x - 11, yy, { w: 1 }) + P('M' + (x - 19) + ' ' + (yy - 3.5) + 'L' + (x - 11) + ' ' + yy + 'L' + (x - 19) + ' ' + (yy + 3.5) + 'Z', { fill: '#1f2a33', w: 0.6 }); }
+        s += T(4, y1 - 2, 'w = ' + v.ww + ' kN/m2 × ' + v.wB + ' m', { a: 'start', size: 10.5 });
+      }
+      s += G.dimV(x + 36, y1, y2, 'L = ' + Lm + ' m');
+      s += T(x, y2 + 26, '座屈長さ lkx = ' + (v.lkx > 0 ? v.lkx : 'L') + '、lky = ' + (v.lky > 0 ? v.lky : 'L') + ' m', { size: 10.5 });
+      return [{ title: '部材のモデル（柱・束・引張材）', svg: G.svg(380, 250, s) }, G.woodSec(ok(v.b, 105), ok(v.h, 105), '曲げは h 方向', '断面')];
+    },
     inputs: [{ h: '部材' },
       { key: 'L', label: '部材長さ', sym: 'L', unit: 'm', def: 4.18 },
       { key: 'lkx', label: '座屈長さ（強軸回り、0 で L）', sym: 'lkx', unit: 'm', def: 0 },

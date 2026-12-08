@@ -39,6 +39,31 @@
   C.register({
     id: 'f_pilehead', group: '基礎', no: '基-2', title: '杭頭接合部の設計',
     ref: 'RC規準（2024）6条・14条、建築基礎構造設計指針（杭頭接合部）',
+    figure: function (v, K) {
+      var G = CHART.fig, phi = +v.phi || 0, l = +v.l || 0, out = [], s = '';
+      if (!(phi > 0 && l > 0)) return [{ title: '杭頭', svg: G.svg(200, 40, G.T(100, 24, '杭径・埋込み深さを入力')) }];
+      var kk = Math.min(110 / phi, 150 / (l * 1.5)), pw = phi * kk, hl = l * kk, x = 180, yc = 50, capH = hl + 14, capW = Math.max(pw * 2.4, 120);
+      s += G.R(x - capW / 2, yc, capW, capH, { fill: '#f4f1ea', w: 1.4 });
+      s += G.R(x - pw / 2, yc + capH - hl, pw, hl + 50, { fill: '#d9dee3' });
+      s += G.L(x - pw / 2 - 6, yc + capH + 50, x + pw / 2 + 6, yc + capH + 50, { w: 0.8, dash: '3 2' });
+      s += G.L(x, yc - 34, x, yc - 2, { w: 2 }) + G.P('M' + (x - 5) + ' ' + (yc - 10) + 'L' + x + ' ' + (yc - 1) + 'L' + (x + 5) + ' ' + (yc - 10) + 'Z', { fill: '#1f2a33' });
+      s += G.T(x + 8, yc - 22, 'N = ' + v.Nmin + '〜' + v.Nmax + ' kN', { a: 'start', size: 10.5 });
+      s += G.L(x - capW / 2 - 46, yc + 12, x - capW / 2 - 2, yc + 12, { w: 2 }) + G.P('M' + (x - capW / 2 - 10) + ' ' + (yc + 7) + 'L' + (x - capW / 2 - 1) + ' ' + (yc + 12) + 'L' + (x - capW / 2 - 10) + ' ' + (yc + 17) + 'Z', { fill: '#1f2a33' }) + G.T(x - capW / 2 - 46, yc - 6, 'Q = ' + v.Q + ' kN', { a: 'start', size: 10.5 });
+      s += G.T(x + capW / 2 + 8, yc + 14, 'M = ' + v.M + ' kN·m', { a: 'start', size: 10.5 });
+      s += G.dimV(x - capW / 2 - 14, yc + capH - hl, yc + capH, 'l = ' + l);
+      s += G.dimH(x - pw / 2, x + pw / 2, yc + capH + 66, 'φ = ' + phi);
+      s += G.T(x + capW / 2 + 8, yc + capH - hl / 2 + 4, '杭頭（埋込み）', { a: 'start', size: 10, c: '#5d6b77' });
+      out.push({ title: '杭頭接合部（立面・杭頭応力）', svg: G.svg(x + capW / 2 + 110, yc + capH + 76, s) });
+      if (v.anc !== 'none') {
+        var ext = +v.ext || 0, Dc = phi + 2 * ext, ds = +v.rs > 0 ? +v.rs : phi - 100, nb = Math.max(0, Math.min(40, Math.round(v.nb || 0))), k2 = 150 / Dc, cx = 90, cy = 85, t = '';
+        t += G.C(cx, cy, Dc * k2 / 2, { fill: '#f4f1ea', w: 1.4 }) + G.C(cx, cy, phi * k2 / 2, { fill: '#fff', w: 1 });
+        var rb = Math.max(2.5, (rc.dia(String(v.bar || '')) || 32) * k2 / 2);
+        for (var i = 0; i < nb; i++) { var a = 2 * Math.PI * i / nb; t += G.C(cx + ds * k2 / 2 * Math.cos(a), cy + ds * k2 / 2 * Math.sin(a), rb, { fill: '#1f2a33', w: 0 }); }
+        t += G.dimH(cx - Dc * k2 / 2, cx + Dc * k2 / 2, cy + Dc * k2 / 2 + 22, 'Dc = ' + Dc) + G.T(cx + Dc * k2 / 2 + 10, cy - 4, '補強筋 ' + v.nb + '-' + v.bar, { a: 'start', size: 10.5 }) + G.T(cx + Dc * k2 / 2 + 10, cy + 12, '杭 φ' + phi, { a: 'start', size: 10, c: '#5d6b77' });
+        out.push({ title: '仮想円形柱（平面）', svg: G.svg(cx + Dc * k2 / 2 + 110, cy + Dc * k2 / 2 + 34, t) });
+      }
+      return out;
+    },
     inputs: [
       { h: '杭・基礎' },
       { key: 'phi', label: '杭径', sym: 'φ', unit: 'mm', def: 900 },

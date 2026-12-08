@@ -15,6 +15,19 @@
   C.register({
     id: 'rc_ult', group: 'RC', no: '3-21', title: 'RC終局強度',
     ref: '建築物の構造関係技術基準解説書（2020）付録1-3（梁・柱の曲げ終局強度、荒川式によるせん断終局強度）',
+    figure: function (v, K) {
+      var G = CHART.fig, out = [], b = +v.b || 0, D = +v.D || 0, bn = String(v.barM || ''), L0 = +v.L0 > 0 ? +v.L0 : null;
+      var cov = Math.max(10, (+v.dt || 50) - (rc.dia(bn) || 20) / 2), st = (v.nw || 0) + '-' + v.barW + '@' + v.sw;
+      if (isB(v)) {
+        out.push(G.rcSec({ b: b, D: D, top: (v.nTop || [])[0] || 0, bot: (v.nBot || [])[0] || 0, dia: bn, cover: cov, st: st, title: '梁断面（左端）' }));
+        out.push(G.beam({ sup: 'fixed', L: L0 == null ? undefined : L0, marks: ['左端 Mu', '右端 Mu'], title: '梁（両端で曲げ終局、QMu = ΣMu/内法長さ）' }));
+      } else {
+        var nt0 = Math.max(2, (v.nt || [])[0] || 2), nx = nt0, ny = Math.max(2, Math.round(((+v.ntot || 8) + 4 - 2 * nx) / 2));
+        out.push(G.rcColSec({ b: b, D: D, dia: bn, cover: cov, nx: nx, ny: ny, main: '全 ' + v.ntot + '-' + bn, hoop: st, title: '柱断面（配置は略図）' }));
+        out.push(G.column({ N: 'N = ' + CHART.fmt((v.N || [])[0] || 0) + ' kN', top: 'fix', H: L0 == null ? undefined : L0, M: 'Mu', title: '柱（柱頭・柱脚で曲げ終局）' }));
+      }
+      return out;
+    },
     inputs: [
       { key: 'kind', label: '部材', type: 'sel', def: BEAM, options: [BEAM, COL] },
       { h: '断面・材料' },

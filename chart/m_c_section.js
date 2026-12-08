@@ -105,6 +105,94 @@
       { key: 'lk', label: '座屈長さ', sym: 'lk', unit: 'm', def: 0, show: notPoly },
       { key: 'F', label: '基準強度', sym: 'F', unit: 'N/mm2', def: 235, show: notPoly }
     ],
+    figure: function (v, K) {
+      if (isPoly(v)) return [];
+      var G = CHART.fig, outs = (K && K.outs) || {}, nf = function (x) { return String(+(+x).toPrecision(5)); }, s = '', sh = v.shape, W = 330, Hh, x0 = 60, y0 = 24, FILL = '#dfe5ea';
+      var wd = 0, ht = 0, bb = v.B, hh = v.H;
+      if (sh === 'H形' || sh === 'T形' || sh === '角形鋼管') { wd = v.B; ht = v.H; }
+      else if (sh === '矩形（平鋼・角鋼）') { wd = v.B; ht = v.D; }
+      else if (sh === '丸鋼') { wd = ht = v.d; }
+      else if (sh === '鋼管') { wd = ht = v.Dp; }
+      if (!(wd > 0 && ht > 0)) return [{ title: '断面', svg: G.svg(260, 50, G.T(130, 30, '寸法を入力してください')) }];
+      var k = Math.min(150 / wd, 170 / ht), w = wd * k, h = ht * k, cx = x0 + w / 2, cy, e1 = outs.e1 ? outs.e1.value : null;
+      var tw = Math.max(1.5, (v.tw || 0) * k), tf = Math.max(1.5, (v.tf || 0) * k);
+      if (sh === 'H形') {
+        s += G.P('M' + x0 + ' ' + y0 + 'h' + w + 'v' + tf + 'H' + (cx + tw / 2) + 'V' + (y0 + h - tf) + 'H' + (x0 + w) + 'v' + tf + 'H' + x0 + 'v' + (-tf) + 'H' + (cx - tw / 2) + 'V' + (y0 + tf) + 'H' + x0 + 'Z', { fill: FILL });
+        cy = y0 + h / 2;
+        s += G.T(x0 + w + 8, y0 + 12, 'tf = ' + nf(v.tf), { a: 'start', size: 10.5 }) + G.T(cx + tw / 2 + 6, y0 + h / 2 - 8, 'tw = ' + nf(v.tw), { a: 'start', size: 10.5 });
+      } else if (sh === 'T形') {
+        s += G.P('M' + x0 + ' ' + y0 + 'h' + w + 'v' + tf + 'H' + (cx + tw / 2) + 'V' + (y0 + h) + 'H' + (cx - tw / 2) + 'V' + (y0 + tf) + 'H' + x0 + 'Z', { fill: FILL });
+        cy = e1 != null ? y0 + e1 * k : y0 + h / 2;
+        s += G.T(x0 + w + 8, y0 + 12, 'tf = ' + nf(v.tf), { a: 'start', size: 10.5 }) + G.T(cx + tw / 2 + 6, y0 + h * 0.6, 'tw = ' + nf(v.tw), { a: 'start', size: 10.5 });
+        if (e1 != null) s += G.T(x0 + w + 8, cy - 3, 'e1 = ' + nf(e1), { a: 'start', size: 10, c: '#5d6b77' });
+      } else if (sh === '角形鋼管') {
+        s += G.R(x0, y0, w, h, { fill: FILL }) + G.R(x0 + tw, y0 + tf, w - 2 * tw, h - 2 * tf, { fill: '#fff' });
+        cy = y0 + h / 2;
+        s += G.T(x0 + w + 8, y0 + 12, 'tf = ' + nf(v.tf) + '（上下）', { a: 'start', size: 10.5 }) + G.T(x0 + w + 8, y0 + 27, 'tw = ' + nf(v.tw) + '（左右）', { a: 'start', size: 10.5 });
+      } else if (sh === '矩形（平鋼・角鋼）') {
+        s += G.R(x0, y0, w, h, { fill: FILL }); cy = y0 + h / 2;
+      } else if (sh === '丸鋼') {
+        s += G.C(cx, y0 + h / 2, w / 2, { fill: FILL }); cy = y0 + h / 2;
+      } else {
+        var ti = Math.max(1.5, v.t * k);
+        s += G.C(cx, y0 + h / 2, w / 2, { fill: FILL }) + G.C(cx, y0 + h / 2, Math.max(1, w / 2 - ti), { fill: '#fff' }); cy = y0 + h / 2;
+        s += G.T(x0 + w + 8, y0 + 12, 't = ' + nf(v.t), { a: 'start', size: 10.5 });
+      }
+      // 図心軸
+      s += G.L(x0 - 8, cy, x0 + w + 8, cy, { w: 0.6, dash: '8 2 2 2', c: '#5d6b77' }) + G.L(cx, y0 - 8, cx, y0 + h + 8, { w: 0.6, dash: '8 2 2 2', c: '#5d6b77' });
+      s += G.T(x0 + w + 12, cy + 4, 'X', { a: 'start', size: 10, c: '#5d6b77' }) + G.T(cx + 6, y0 - 10, 'Y', { a: 'start', size: 10, c: '#5d6b77' });
+      var lbH = sh === '矩形（平鋼・角鋼）' ? 'D = ' + nf(v.D) : sh === '丸鋼' ? 'd = ' + nf(v.d) : sh === '鋼管' ? 'D = ' + nf(v.Dp) : 'H = ' + nf(v.H);
+      var lbW = sh === '丸鋼' || sh === '鋼管' ? null : 'B = ' + nf(v.B);
+      Hh = y0 + h + 52;
+      if (lbW) s += G.dimH(x0, x0 + w, y0 + h + 24, lbW);
+      s += G.dimV(x0 - 18, y0, y0 + h, lbH);
+      if (v.lk > 0) s += G.T(x0 + w / 2, Hh - 4, '座屈長さ lk = ' + nf(v.lk) + ' m、F = ' + nf(v.F), { size: 10, c: '#5d6b77' });
+      return [{ title: sh + '（寸法は mm、一点鎖線は図心軸）', svg: G.svg(Math.max(W, x0 + w + 110), Hh + 6, s) }];
+    },
+    figure: function (v, K) {
+      if (isPoly(v)) return [];
+      var G = CHART.fig, outs = (K && K.outs) || {}, nf = function (x) { return String(+(+x).toPrecision(5)); }, s = '', sh = v.shape, W = 330, Hh, x0 = 60, y0 = 24, FILL = '#dfe5ea';
+      var wd = 0, ht = 0, bb = v.B, hh = v.H;
+      if (sh === 'H形' || sh === 'T形' || sh === '角形鋼管') { wd = v.B; ht = v.H; }
+      else if (sh === '矩形（平鋼・角鋼）') { wd = v.B; ht = v.D; }
+      else if (sh === '丸鋼') { wd = ht = v.d; }
+      else if (sh === '鋼管') { wd = ht = v.Dp; }
+      if (!(wd > 0 && ht > 0)) return [{ title: '断面', svg: G.svg(260, 50, G.T(130, 30, '寸法を入力してください')) }];
+      var k = Math.min(150 / wd, 170 / ht), w = wd * k, h = ht * k, cx = x0 + w / 2, cy, e1 = outs.e1 ? outs.e1.value : null;
+      var tw = Math.max(1.5, (v.tw || 0) * k), tf = Math.max(1.5, (v.tf || 0) * k);
+      if (sh === 'H形') {
+        s += G.P('M' + x0 + ' ' + y0 + 'h' + w + 'v' + tf + 'H' + (cx + tw / 2) + 'V' + (y0 + h - tf) + 'H' + (x0 + w) + 'v' + tf + 'H' + x0 + 'v' + (-tf) + 'H' + (cx - tw / 2) + 'V' + (y0 + tf) + 'H' + x0 + 'Z', { fill: FILL });
+        cy = y0 + h / 2;
+        s += G.T(x0 + w + 8, y0 + 12, 'tf = ' + nf(v.tf), { a: 'start', size: 10.5 }) + G.T(cx + tw / 2 + 6, y0 + h / 2 - 8, 'tw = ' + nf(v.tw), { a: 'start', size: 10.5 });
+      } else if (sh === 'T形') {
+        s += G.P('M' + x0 + ' ' + y0 + 'h' + w + 'v' + tf + 'H' + (cx + tw / 2) + 'V' + (y0 + h) + 'H' + (cx - tw / 2) + 'V' + (y0 + tf) + 'H' + x0 + 'Z', { fill: FILL });
+        cy = e1 != null ? y0 + e1 * k : y0 + h / 2;
+        s += G.T(x0 + w + 8, y0 + 12, 'tf = ' + nf(v.tf), { a: 'start', size: 10.5 }) + G.T(cx + tw / 2 + 6, y0 + h * 0.6, 'tw = ' + nf(v.tw), { a: 'start', size: 10.5 });
+        if (e1 != null) s += G.T(x0 + w + 24, cy + 4, 'e1 = ' + nf(e1), { a: 'start', size: 10, c: '#5d6b77' });
+      } else if (sh === '角形鋼管') {
+        s += G.R(x0, y0, w, h, { fill: FILL }) + G.R(x0 + tw, y0 + tf, w - 2 * tw, h - 2 * tf, { fill: '#fff' });
+        cy = y0 + h / 2;
+        s += G.T(x0 + w + 8, y0 + 12, 'tf = ' + nf(v.tf) + '（上下）', { a: 'start', size: 10.5 }) + G.T(x0 + w + 8, y0 + 27, 'tw = ' + nf(v.tw) + '（左右）', { a: 'start', size: 10.5 });
+      } else if (sh === '矩形（平鋼・角鋼）') {
+        s += G.R(x0, y0, w, h, { fill: FILL }); cy = y0 + h / 2;
+      } else if (sh === '丸鋼') {
+        s += G.C(cx, y0 + h / 2, w / 2, { fill: FILL }); cy = y0 + h / 2;
+      } else {
+        var ti = Math.max(1.5, v.t * k);
+        s += G.C(cx, y0 + h / 2, w / 2, { fill: FILL }) + G.C(cx, y0 + h / 2, Math.max(1, w / 2 - ti), { fill: '#fff' }); cy = y0 + h / 2;
+        s += G.T(x0 + w + 8, y0 + 12, 't = ' + nf(v.t), { a: 'start', size: 10.5 });
+      }
+      // 図心軸
+      s += G.L(x0 - 8, cy, x0 + w + 8, cy, { w: 0.6, dash: '8 2 2 2', c: '#5d6b77' }) + G.L(cx, y0 - 8, cx, y0 + h + 8, { w: 0.6, dash: '8 2 2 2', c: '#5d6b77' });
+      s += G.T(x0 + w + 12, cy + 4, 'X', { a: 'start', size: 10, c: '#5d6b77' }) + G.T(cx + 6, y0 - 10, 'Y', { a: 'start', size: 10, c: '#5d6b77' });
+      var lbH = sh === '矩形（平鋼・角鋼）' ? 'D = ' + nf(v.D) : sh === '丸鋼' ? 'd = ' + nf(v.d) : sh === '鋼管' ? 'D = ' + nf(v.Dp) : 'H = ' + nf(v.H);
+      var lbW = sh === '丸鋼' || sh === '鋼管' ? null : 'B = ' + nf(v.B);
+      Hh = y0 + h + 52;
+      if (lbW) s += G.dimH(x0, x0 + w, y0 + h + 24, lbW);
+      s += G.dimV(x0 - 18, y0, y0 + h, lbH);
+      if (v.lk > 0) s += G.T(x0 + w / 2, Hh - 4, '座屈長さ lk = ' + nf(v.lk) + ' m、F = ' + nf(v.F), { size: 10, c: '#5d6b77' });
+      return [{ title: sh + '（寸法は mm、一点鎖線は図心軸）', svg: G.svg(Math.max(W, x0 + w + 110), Hh + 6, s) }];
+    },
     calc: function (v, K) {
       if (isPoly(v)) return poly(v, K);
       var A, Ix, Iy, ex1, ex2, ey, xs = '', H = v.H, B = v.B, tw = v.tw, tf = v.tf;

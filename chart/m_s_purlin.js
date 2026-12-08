@@ -14,6 +14,12 @@
   CHART.register({
     id: 's_purlin', group: 'S', no: '4-4', title: '胴縁・母屋の設計',
     ref: 'S規準 2005（5.7〜5.9・表5.2）、チャート8 マニュアル 4-4',
+    figure: function (v) {
+      var G = CHART.fig, wx = Math.round(((+v.p || 0) + (+v.wf || 0)) * (+v.a || 0) * 100) / 100, two = v.sup === '2連梁', y = 66;
+      var f = G.beam({ sup: 'simple', L: v.L, w: 'w = (p+w)×a = ' + wx + ' kN/m', title: '強軸方向のモデル（' + (v.sup || '単純梁') + '、p = ' + v.p + ' kN/m2、a = ' + v.a + ' m）' });
+      if (two) f.svg = f.svg.replace('</svg>', G.P('M190 ' + (y + 3) + 'L182 ' + (y + 14) + 'H198Z', { fill: '#fff' }) + G.L(178, y + 17, 202, y + 17) + '</svg>');
+      return [f, G.beam({ sup: 'simple', L: v.L, w: '弱軸方向（自重・仕上材）', marks: v.ns === '1か所' ? ['', '中間支点', ''] : v.ns === '2か所' ? ['', '中間支点', '中間支点', ''] : null, title: '弱軸方向（中間支点：' + (v.ns || 'なし') + (v.wsimple === 'する' ? '、単純梁として計算' : '') + '）' }), G.steelSec(v.sec, '断面')];
+    },
     inputs: [
       { h: '基本' },
       { key: 'L', label: 'スパン（強軸方向の支点間）', sym: 'L', unit: 'm', def: 3.0 },

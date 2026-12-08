@@ -4,9 +4,60 @@
   var C = window.CHART, f = C.f;
   function autoGrade(bar) { return C.rc.dia(bar) <= 16 ? 'SD295' : 'SD345'; }
 
+  function figWall(v) {
+  var G = C.fig, T = G.T, L = G.L, R = G.R, Cc = G.C, P = G.P, INK = '#1f2a33', MUTE = '#5d6b77', FILL = '#e9edf1';
+  var r = function (x) { return Math.round(x * 10) / 10; };
+  function arr(x1, y1, x2, y2, w) { var a = Math.atan2(y2 - y1, x2 - x1), h = 7; return L(x1, y1, x2, y2, { w: w || 1.6 }) + P('M' + r(x2 - h * Math.cos(a - 0.4)) + ' ' + r(y2 - h * Math.sin(a - 0.4)) + 'L' + r(x2) + ' ' + r(y2) + 'L' + r(x2 - h * Math.cos(a + 0.4)) + ' ' + r(y2 - h * Math.sin(a + 0.4)) + 'Z', { fill: INK, w: 0.6 }); }
+  function hatch(x1, y1, x2, y2, nx, ny) { var len = Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)) || 1, ux = (x2 - x1) / len, uy = (y2 - y1) / len, s = ''; for (var d = 0; d <= len; d += 7) { var px = x1 + ux * d, py = y1 + uy * d; s += L(px, py, px + nx * 7 + ux * 5, py + ny * 7 + uy * 5, { w: 0.8 }); } return s; }
+  function mom(cx, cy, rd, cw) { var a0 = -40 * Math.PI / 180, a1 = 220 * Math.PI / 180; if (!cw) { var t = a0; a0 = a1; a1 = t; } var x0 = cx + rd * Math.cos(a0), y0 = cy + rd * Math.sin(a0), x1 = cx + rd * Math.cos(a1), y1 = cy + rd * Math.sin(a1), ta = a1 + (cw ? 1 : -1) * Math.PI / 2, h = 6; return P('M' + r(x0) + ' ' + r(y0) + 'A' + rd + ' ' + rd + ' 0 1 ' + (cw ? 1 : 0) + ' ' + r(x1) + ' ' + r(y1), { w: 1.4 }) + P('M' + r(x1) + ' ' + r(y1) + 'L' + r(x1 - h * Math.cos(ta - 0.45)) + ' ' + r(y1 - h * Math.sin(ta - 0.45)) + 'L' + r(x1 - h * Math.cos(ta + 0.45)) + ' ' + r(y1 - h * Math.sin(ta + 0.45)) + 'Z', { fill: INK, w: 0.6 }); }
+  function pinS(x, y) { return P('M' + r(x) + ' ' + r(y) + 'L' + r(x - 8) + ' ' + r(y + 13) + 'H' + r(x + 8) + 'Z', { fill: '#fff' }) + L(x - 12, y + 13, x + 12, y + 13); }
+  function dia(n) { return C.rc.dia(n) || 0; }
+    var out = [], Lm = +v.span || 5, hm = +v.h || 4, sll = +v.sll || 0, slr = +v.slr || 0;
+    var k = Math.min(230 / (Lm + sll + slr), 150 / hm), s = '', x0 = 70 + sll * k, y0 = 38, wL = (v.DL || 500) * k / 1000, wR = (v.DR || 500) * k / 1000, bh = 12;
+    var xr = x0 + Lm * k, yb = y0 + hm * k;
+    // そで壁
+    if (sll > 0) s += R(x0 - sll * k, y0 + bh, sll * k, hm * k - bh, { fill: '#e2dccd' }) + T(x0 - sll * k / 2, y0 + hm * k / 2, 'そで壁', { size: 10, rot: -90 });
+    if (slr > 0) s += R(xr, y0 + bh, slr * k, hm * k - bh, { fill: '#e2dccd' }) + T(xr + slr * k / 2, y0 + hm * k / 2, 'そで壁', { size: 10, rot: -90 });
+    // 壁板
+    var px = x0 + wL / 2, pw = xr - wR / 2 - px;
+    s += R(px, y0 + bh, pw, hm * k - bh, { fill: '#f4f1ea', w: 1.4 });
+    if (v.op === '1' && v.lop > 0 && v.hop > 0) {
+      var ow = Math.min(v.lop * k, pw - 6), oh = Math.min(v.hop * k, hm * k - bh - 6), ox = px + (pw - ow) / 2, oy = yb - oh;
+      s += R(ox, oy, ow, oh, { fill: '#fff' }) + T(ox + ow / 2, oy - 4, '開口 ' + v.lop + '×' + v.hop + ' m', { size: 10 });
+    }
+    // 柱・梁
+    s += R(x0 - wL / 2, y0, wL, hm * k + bh, { fill: FILL, w: 1.2 }) + R(xr - wR / 2, y0, wR, hm * k + bh, { fill: FILL, w: 1.2 });
+    s += R(x0 + wL / 2, y0, xr - x0 - (wL + wR) / 2, bh, { fill: FILL, w: 1.2 }) + R(x0 + wL / 2, yb, xr - x0 - (wL + wR) / 2, bh, { fill: FILL, w: 1.2 });
+    s += T(px + pw / 2, y0 + bh - 2, '梁', { size: 10 }) + T(px + pw / 2, yb + bh - 2, '梁', { size: 10 }) + T(x0, y0 - 5, '柱', { size: 10 }) + T(xr, y0 - 5, '柱', { size: 10 });
+    s += T(px + pw / 2, y0 + bh + 16, '壁厚 t = ' + v.t + ' mm', { size: 10.5 });
+    // 水平力
+    var xl = x0 - sll * k - wL / 2;
+    s += arr(xl - 54, y0 + 6, xl - 3, y0 + 6, 2) + T(xl - 3, y0 + 24, 'Q = ' + v.Q + ' kN', { a: 'end', size: 10 });
+    s += L(xl - 20, yb + bh, xr + wR / 2 + 20 + slr * k, yb + bh, { w: 2 }) + hatch(xl - 20, yb + bh, xr + wR / 2 + 20 + slr * k, yb + bh, 0, 1);
+    s += G.dimH(x0, xr, yb + bh + 34, '柱芯間 L = ' + Lm + ' m') + G.dimV(xr + wR / 2 + slr * k + 22, y0, yb, 'h = ' + hm + ' m');
+    var hs = '横筋 ' + v.hbar + '@' + v.hpit + '、縦筋 ' + (v.same === '1' ? v.hbar + '@' + v.hpit : v.vbar + '@' + v.vpit) + '（' + (v.single === '1' ? 'シングル' : 'ダブル') + '）';
+    s += T(20, yb + bh + 56, '壁筋 ' + hs, { a: 'start', size: 10.5 });
+    out.push({ title: '耐震壁の立面（柱・梁に囲まれた壁、脚部固定、頂部に水平力）', svg: G.svg(xr + wR / 2 + slr * k + 60, yb + bh + 66, s) });
+    // 平面（水平断面）
+    var tot = (sll + Lm + slr) * 1000 + (v.DL + v.DR) / 2, k2 = 290 / tot, s2 = '', X0 = 50, yc = 56;
+    var xa = X0 + sll * 1000 * k2 + v.DL * k2 / 2, xb2 = xa + Lm * 1000 * k2;
+    var tw = Math.max(4, v.t * k2), bl = v.BL * k2, br = v.BR * k2;
+    s2 += R(X0, yc - tw / 2, tot * k2, tw, { fill: '#e2dccd' });
+    s2 += R(xa - v.DL * k2 / 2, yc - bl / 2, v.DL * k2, bl, { fill: '#f4f1ea', w: 1.4 }) + R(xb2 - v.DR * k2 / 2, yc - br / 2, v.DR * k2, br, { fill: '#f4f1ea', w: 1.4 });
+    var hl = v.hnL + '-' + v.hdL + '@' + v.hpL, hr = v.hnR + '-' + v.hdR + '@' + v.hpR;
+    s2 += T(xa, yc + bl / 2 + 16, 'B×D = ' + v.BL + '×' + v.DL, { size: 10.5 });
+    s2 += T(xa, yc + bl / 2 + 32, '帯筋 ' + hl, { size: 10 }) + T(xb2, yc + br / 2 + 32, '帯筋 ' + hr, { size: 10 }) + T(xb2, yc + br / 2 + 16, 'B×D = ' + v.BR + '×' + v.DR, { size: 10.5 });
+    s2 += T((xa + xb2) / 2, yc - tw / 2 - 8, 't = ' + v.t, { size: 10.5 });
+    var dbl = v.single !== '1';
+    s2 += L(xa + v.DL * k2 / 2, yc - tw / 2 + 1.5, xb2 - v.DR * k2 / 2, yc - tw / 2 + 1.5, { w: 1.6 }) + (dbl ? L(xa + v.DL * k2 / 2, yc + tw / 2 - 1.5, xb2 - v.DR * k2 / 2, yc + tw / 2 - 1.5, { w: 1.6 }) : '');
+    out.push({ title: '平面（壁と両側の柱）', svg: G.svg(X0 + tot * k2 + 60, yc + Math.max(bl, br) / 2 + 44, s2) });
+    return out;
+  }
+
   C.register({
     id: 'rc_wall', group: 'RC', no: '3-5', title: '耐震壁の設計',
     ref: 'RC規準 19条（式番号は 2024 年版）／チャート8 マニュアル 3-5（柱の j=0.8D、α=1.5）',
+    figure: figWall,
     inputs: [
       { h: '形状' },
       { key: 'span', label: 'スパン長（柱芯間）', sym: 'L', unit: 'm', def: 5.4 },

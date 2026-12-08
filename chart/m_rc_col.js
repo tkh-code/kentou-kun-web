@@ -4,9 +4,44 @@
   var C = window.CHART, f = C.f, rc = C.rc;
   var POS = ['柱頭', '柱脚'];
 
+  // 柱の立面モデル：o = { h(m)、N、Q、mt、mb（文字）、title }
+  function colModel(o) {
+  var G = C.fig, T = G.T, L = G.L, R = G.R, Cc = G.C, P = G.P, INK = '#1f2a33', MUTE = '#5d6b77', FILL = '#e9edf1';
+  var r = function (x) { return Math.round(x * 10) / 10; };
+  function arr(x1, y1, x2, y2, w) { var a = Math.atan2(y2 - y1, x2 - x1), h = 7; return L(x1, y1, x2, y2, { w: w || 1.6 }) + P('M' + r(x2 - h * Math.cos(a - 0.4)) + ' ' + r(y2 - h * Math.sin(a - 0.4)) + 'L' + r(x2) + ' ' + r(y2) + 'L' + r(x2 - h * Math.cos(a + 0.4)) + ' ' + r(y2 - h * Math.sin(a + 0.4)) + 'Z', { fill: INK, w: 0.6 }); }
+  function hatch(x1, y1, x2, y2, nx, ny) { var len = Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)) || 1, ux = (x2 - x1) / len, uy = (y2 - y1) / len, s = ''; for (var d = 0; d <= len; d += 7) { var px = x1 + ux * d, py = y1 + uy * d; s += L(px, py, px + nx * 7 + ux * 5, py + ny * 7 + uy * 5, { w: 0.8 }); } return s; }
+  function mom(cx, cy, rd, cw) { var a0 = -40 * Math.PI / 180, a1 = 220 * Math.PI / 180; if (!cw) { var t = a0; a0 = a1; a1 = t; } var x0 = cx + rd * Math.cos(a0), y0 = cy + rd * Math.sin(a0), x1 = cx + rd * Math.cos(a1), y1 = cy + rd * Math.sin(a1), ta = a1 + (cw ? 1 : -1) * Math.PI / 2, h = 6; return P('M' + r(x0) + ' ' + r(y0) + 'A' + rd + ' ' + rd + ' 0 1 ' + (cw ? 1 : 0) + ' ' + r(x1) + ' ' + r(y1), { w: 1.4 }) + P('M' + r(x1) + ' ' + r(y1) + 'L' + r(x1 - h * Math.cos(ta - 0.45)) + ' ' + r(y1 - h * Math.sin(ta - 0.45)) + 'L' + r(x1 - h * Math.cos(ta + 0.45)) + ' ' + r(y1 - h * Math.sin(ta + 0.45)) + 'Z', { fill: INK, w: 0.6 }); }
+  function pinS(x, y) { return P('M' + r(x) + ' ' + r(y) + 'L' + r(x - 8) + ' ' + r(y + 13) + 'H' + r(x + 8) + 'Z', { fill: '#fff' }) + L(x - 12, y + 13, x + 12, y + 13); }
+  function dia(n) { return C.rc.dia(n) || 0; }
+    var x = 175, y1 = 46, y2 = 196, s = '';
+    s += R(x - 9, y1, 18, y2 - y1, { fill: FILL });
+    s += L(x - 26, y1, x + 26, y1, { w: 2 }) + hatch(x - 26, y1, x + 26, y1, 0, -1) + L(x - 26, y2, x + 26, y2, { w: 2 }) + hatch(x - 26, y2, x + 26, y2, 0, 1);
+    if (o.N) s += arr(x, y1 - 36, x, y1 - 10, 2) + T(x + 8, y1 - 22, o.N, { a: 'start' });
+    if (o.Q) s += arr(60, (y1 + y2) / 2, x - 12, (y1 + y2) / 2, 2) + T(60, (y1 + y2) / 2 - 7, o.Q, { a: 'start' });
+    if (o.mt) s += mom(x + 38, y1 + 26, 13, true) + T(x + 58, y1 + 30, o.mt, { a: 'start', size: 10.5 });
+    if (o.mb) s += mom(x + 38, y2 - 26, 13, false) + T(x + 58, y2 - 22, o.mb, { a: 'start', size: 10.5 });
+    if (o.h > 0) s += G.dimV(30, y1, y2, "h′ = " + o.h + ' m');
+    return { title: o.title || '柱のモデル', svg: G.svg(340, y2 + 28, s) };
+  }
+  function figCol(v) {
+  var G = C.fig, T = G.T, L = G.L, R = G.R, Cc = G.C, P = G.P, INK = '#1f2a33', MUTE = '#5d6b77', FILL = '#e9edf1';
+  var r = function (x) { return Math.round(x * 10) / 10; };
+  function arr(x1, y1, x2, y2, w) { var a = Math.atan2(y2 - y1, x2 - x1), h = 7; return L(x1, y1, x2, y2, { w: w || 1.6 }) + P('M' + r(x2 - h * Math.cos(a - 0.4)) + ' ' + r(y2 - h * Math.sin(a - 0.4)) + 'L' + r(x2) + ' ' + r(y2) + 'L' + r(x2 - h * Math.cos(a + 0.4)) + ' ' + r(y2 - h * Math.sin(a + 0.4)) + 'Z', { fill: INK, w: 0.6 }); }
+  function hatch(x1, y1, x2, y2, nx, ny) { var len = Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)) || 1, ux = (x2 - x1) / len, uy = (y2 - y1) / len, s = ''; for (var d = 0; d <= len; d += 7) { var px = x1 + ux * d, py = y1 + uy * d; s += L(px, py, px + nx * 7 + ux * 5, py + ny * 7 + uy * 5, { w: 0.8 }); } return s; }
+  function mom(cx, cy, rd, cw) { var a0 = -40 * Math.PI / 180, a1 = 220 * Math.PI / 180; if (!cw) { var t = a0; a0 = a1; a1 = t; } var x0 = cx + rd * Math.cos(a0), y0 = cy + rd * Math.sin(a0), x1 = cx + rd * Math.cos(a1), y1 = cy + rd * Math.sin(a1), ta = a1 + (cw ? 1 : -1) * Math.PI / 2, h = 6; return P('M' + r(x0) + ' ' + r(y0) + 'A' + rd + ' ' + rd + ' 0 1 ' + (cw ? 1 : 0) + ' ' + r(x1) + ' ' + r(y1), { w: 1.4 }) + P('M' + r(x1) + ' ' + r(y1) + 'L' + r(x1 - h * Math.cos(ta - 0.45)) + ' ' + r(y1 - h * Math.sin(ta - 0.45)) + 'L' + r(x1 - h * Math.cos(ta + 0.45)) + ' ' + r(y1 - h * Math.sin(ta + 0.45)) + 'Z', { fill: INK, w: 0.6 }); }
+  function pinS(x, y) { return P('M' + r(x) + ' ' + r(y) + 'L' + r(x - 8) + ' ' + r(y + 13) + 'H' + r(x + 8) + 'Z', { fill: '#fff' }) + L(x - 12, y + 13, x + 12, y + 13); }
+  function dia(n) { return C.rc.dia(n) || 0; }
+    var ny = Math.max(2, Math.round((v.ntot - 2 * v.nt) / 2) + 2);
+    var nsr = Math.max(0, v.nt);
+    var m = colModel({ h: v.h0, N: 'NL = ' + v.NL + ' kN（NE = ' + v.NE + '）', Q: 'QL ' + v.QL + ' ／ QE ' + v.QE, mt: '柱頭 ML ' + v.ML[0] + ' / ME ' + v.ME[0], mb: '柱脚 ML ' + v.ML[1] + ' / ME ' + v.ME[1], title: '柱のモデル（両端固定・単位 kN, kN·m）' });
+    var sec = G.rcColSec({ b: v.b, D: v.D, nx: Math.max(2, nsr), ny: ny, dia: v.barM, main: v.ntot + '-' + v.barM, hoop: v.nH + '-' + v.barH + '@' + v.xH, cover: v.cov, title: '柱断面（加力方向 D、引張側 ' + nsr + ' 本）' });
+    return [m, sec];
+  }
+
   C.register({
     id: 'rc_col', group: 'RC', no: '3-4', title: '柱の設計',
     ref: 'RC規準（2024）14条・15条（15.1・15.3・15.4・15.6・15.8・15.9）／チャート8 マニュアル 3-4',
+    figure: figCol,
     inputs: [
       { h: '断面（長方形・1 方向）' },
       { key: 'b', label: '柱幅', sym: 'B', unit: 'mm', def: 600 },

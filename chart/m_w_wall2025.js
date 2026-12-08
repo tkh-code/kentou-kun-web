@@ -27,6 +27,28 @@
   CHART.register({
     id: 'w_wall2025', group: '木造', no: '木-21', title: '壁量等の基準（令和7年施行）',
     ref: '令46条・昭56建告1100（令和7年改正）、令43条・平12建告1349、住木センター表計算ツール（多機能版）',
+    figure: function (v) {
+      var G = CHART.fig, T = G.T, L = G.L, R = G.R, P = G.P, ok = function (x, d) { x = +x; return x >= 0 && isFinite(x) ? x : d; };
+      var two = v.st !== '平屋', h1 = ok(v.h1, 3), h2 = two ? ok(v.h2, 3) : 0, hr = ok(v.hr, 1.8), hb = ok(v.hb, 0.5), eave = ok(v.eave, 0.5), sl = ok(v.slope, 4);
+      var Lx = Math.max(ok(v.Lx, 16.5), 1), Ly = Math.max(ok(v.Ly, 6), 1);
+      var H = hb + h1 + h2 + hr, k = Math.min(170 / H, 22), x0 = 80, wB = 120, s = '';
+      var yG = 30 + H * k, yF1 = yG - hb * k, yF2 = yF1 - h1 * k, yE = yF2 - h2 * k, yR = yE - hr * k;
+      s += L(x0 - 30, yG, x0 + wB + 50, yG, { w: 0.8, dash: '6 3' }) + T(x0 + wB + 52, yG + 4, 'GL', { a: 'start', size: 10 });
+      s += R(x0, yF1, wB, yG - yF1, { fill: '#e9edf1' });
+      s += R(x0, yE, wB, yF1 - yE, { fill: '#f4f1ea', w: 1.2 });
+      if (two) s += L(x0, yF2, x0 + wB, yF2, { w: 1 });
+      var ex = Math.min(28, Math.max(6, eave * k * 1.5));
+      s += P('M' + (x0 - ex) + ' ' + yE + 'L' + (x0 + wB / 2) + ' ' + yR + 'L' + (x0 + wB + ex) + ' ' + yE + 'Z', { fill: '#fff' });
+      s += G.dimV(x0 - 38, yF2, yF1, '1階 h1 = ' + h1);
+      if (two) s += G.dimV(x0 - 38, yE, yF2, '2階 h2 = ' + h2);
+      s += G.dimV(x0 + wB + 30, yR, yE, hr + ' m');
+      s += T(8, yG + 20, '土台＋基礎 ' + hb + ' m', { a: 'start', size: 10 }) + T(8, yG + 34, (v.roof || '') + '、' + sl + '寸勾配、軒の出 ' + eave + ' m', { a: 'start', size: 10 });
+      var o1 = { title: '断面の概略（階高・屋根）', svg: G.svg(Math.max(x0 + wB + 80, 340), yG + 44, s) };
+      var kp = Math.min(220 / Lx, 90 / Ly), w2 = Lx * kp, h2p = Ly * kp, p = R(50, 20, w2, h2p, { fill: '#f4f1ea', w: 1.4 });
+      p += G.dimH(50, 50 + w2, 20 + h2p + 22, 'Lx = ' + Lx + ' m（荷重換算用）') + G.dimV(36, 20, 20 + h2p, 'Ly = ' + Ly);
+      p += T(50 + w2 / 2, 20 + h2p / 2 + 4, '1階 ' + (v.A1 || '') + ' m2' + (two ? '、2階 ' + (v.A2 || '') + ' m2' : ''), { size: 10.5 });
+      return [o1, { title: '平面の概略（荷重換算用の長方形）', svg: G.svg(50 + w2 + 40, h2p + 56, p) }];
+    },
     inputs: [
       { h: '建物' },
       { key: 'st', label: '階数', type: 'sel', options: ['2階建て', '平屋'], def: '2階建て' },

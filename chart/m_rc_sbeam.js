@@ -39,9 +39,45 @@
     return out;
   }
 
+  function figSbeam(v) {
+  var G = C.fig, T = G.T, L = G.L, R = G.R, Cc = G.C, P = G.P, INK = '#1f2a33', MUTE = '#5d6b77', FILL = '#e9edf1';
+  var r = function (x) { return Math.round(x * 10) / 10; };
+  function arr(x1, y1, x2, y2, w) { var a = Math.atan2(y2 - y1, x2 - x1), h = 7; return L(x1, y1, x2, y2, { w: w || 1.6 }) + P('M' + r(x2 - h * Math.cos(a - 0.4)) + ' ' + r(y2 - h * Math.sin(a - 0.4)) + 'L' + r(x2) + ' ' + r(y2) + 'L' + r(x2 - h * Math.cos(a + 0.4)) + ' ' + r(y2 - h * Math.sin(a + 0.4)) + 'Z', { fill: INK, w: 0.6 }); }
+  function hatch(x1, y1, x2, y2, nx, ny) { var len = Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)) || 1, ux = (x2 - x1) / len, uy = (y2 - y1) / len, s = ''; for (var d = 0; d <= len; d += 7) { var px = x1 + ux * d, py = y1 + uy * d; s += L(px, py, px + nx * 7 + ux * 5, py + ny * 7 + uy * 5, { w: 0.8 }); } return s; }
+  function mom(cx, cy, rd, cw) { var a0 = -40 * Math.PI / 180, a1 = 220 * Math.PI / 180; if (!cw) { var t = a0; a0 = a1; a1 = t; } var x0 = cx + rd * Math.cos(a0), y0 = cy + rd * Math.sin(a0), x1 = cx + rd * Math.cos(a1), y1 = cy + rd * Math.sin(a1), ta = a1 + (cw ? 1 : -1) * Math.PI / 2, h = 6; return P('M' + r(x0) + ' ' + r(y0) + 'A' + rd + ' ' + rd + ' 0 1 ' + (cw ? 1 : 0) + ' ' + r(x1) + ' ' + r(y1), { w: 1.4 }) + P('M' + r(x1) + ' ' + r(y1) + 'L' + r(x1 - h * Math.cos(ta - 0.45)) + ' ' + r(y1 - h * Math.sin(ta - 0.45)) + 'L' + r(x1 - h * Math.cos(ta + 0.45)) + ' ' + r(y1 - h * Math.sin(ta + 0.45)) + 'Z', { fill: INK, w: 0.6 }); }
+  function pinS(x, y) { return P('M' + r(x) + ' ' + r(y) + 'L' + r(x - 8) + ' ' + r(y + 13) + 'H' + r(x + 8) + 'Z', { fill: '#fff' }) + L(x - 12, y + 13, x + 12, y + 13); }
+  function dia(n) { return C.rc.dia(n) || 0; }
+    var n = Math.max(1, Math.min(3, Math.round(v.n) || 1)), Ls = v.L.slice(0, n), tot = 0, i, s = '';
+    Ls.forEach(function (a) { tot += a; });
+    var x1 = 50, XW = 290, k = XW / tot, y = 88, xs = [x1];
+    for (i = 0; i < n; i++) xs.push(xs[i] + Ls[i] * k);
+    for (i = 0; i < n; i++) {
+      var xa = xs[i], xb = xs[i + 1], w = v.w[i], xm = (xa + xb) / 2;
+      if (w) { for (var j = 0; j <= 8; j++) s += arr(xa + (xb - xa) * j / 8, y - 30, xa + (xb - xa) * j / 8, y - 3, 1); s += L(xa, y - 30, xb, y - 30, { w: 1 }) + T(xa + (xb - xa) * 0.3, y - 36, 'w = ' + w + ' kN/m', { size: 10.5 }); }
+      if (v.P[i]) s += arr(xm, y - 64, xm, y - 3, 2) + T(xm + 6, y - 58, 'P = ' + v.P[i] + ' kN', { a: 'start', size: 10.5 });
+    }
+    s += R(x1, y - 3, tot * k, 6, { fill: FILL });
+    for (i = 1; i < n; i++) s += pinS(xs[i], y + 3);
+    function endSup(x, fx, nx) {
+      if (fx >= 0.99) return L(x, y - 22, x, y + 22, { w: 2 }) + hatch(x, y - 22, x, y + 22, nx, 0) + T(x, y + 36, '固定', { size: 10, c: MUTE });
+      return pinS(x, y + 3) + T(x, y + 36, fx > 0.01 ? '固定度 ' + fx : 'ピン', { size: 10, c: MUTE });
+    }
+    s += endSup(xs[0], v.fixL, -1) + endSup(xs[n], v.fixR, 1);
+    for (i = 0; i < n; i++) {
+      s += G.dimH(xs[i], xs[i + 1], y + 52, 'L' + (n > 1 ? (i + 1) : '') + ' = ' + Ls[i] + ' m');
+      s += T((xs[i] + xs[i + 1]) / 2, y + 72, 'B×D = ' + v.b[i] + '×' + v.D[i], { size: 10, c: MUTE });
+    }
+    var out = [{ title: '梁のモデル（' + n + ' スパン連続梁、両端の固定度 ' + v.fixL + ' / ' + v.fixR + '）', svg: G.svg(390, y + 84, s) }];
+    var st = v.nS[0] + '-' + v.barS + '@' + v.xS[0];
+    out.push(G.rcSec({ b: v.b[0], D: v.D[0], top: v.nTe[0], bot: v.nBe[0], dia: v.barM, st: st, cover: v.cov, title: '端部の断面（スパン1）' }));
+    out.push(G.rcSec({ b: v.b[0], D: v.D[0], top: v.nTc[0], bot: v.nBc[0], dia: v.barM, st: st, cover: v.cov, title: '中央の断面（スパン1）' }));
+    return out;
+  }
+
   C.register({
     id: 'rc_sbeam', group: 'RC', no: '3-2', title: '小梁の設計',
     ref: 'RC規準（2024）13条・15条（15.1〜15.3）、平12建告1459／チャート8 マニュアル 3-2',
+    figure: figSbeam,
     inputs: [
       { h: '梁のデータ' },
       { key: 'n', label: 'スパン数', def: 1, note: '1〜3' },

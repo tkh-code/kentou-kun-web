@@ -40,6 +40,10 @@
   C.register({
     id: 'rc_beam', group: 'RC', no: '3-3', title: '大梁の設計',
     ref: 'RC規準（2024）13条・15条（15.1〜15.9）・8条／チャート8 マニュアル 3-3',
+    figure: function (v) {
+      var G = CHART.fig, sec = function (i, t) { return G.rcSec({ b: v.b, D: v.D, top: [v.nT1[i], v.nT2[i]], bot: [v.nB1[i], v.nB2[i]], dia: v.barT, diaB: v.barB, st: v.nS[i] + '-' + v.barS + '@' + v.xS[i], cover: v.cov, title: t }); };
+      return [G.beam({ sup: 'cont', L: v.L, marks: POS, M: { vals: v.ML, label: '長期の曲げモーメント ML（kN·m）' }, title: '梁のモデル（両端：柱）' }), sec(0, '端部の断面（左端）'), sec(1, '中央の断面')];
+    },
     // 簡潔な計算書：断面・配筋を 1 行ずつにまとめる（左端・中央・右端）
     short: {
       hide: ['b', 'D', 'barT', 'nT1', 'nT2', 'barB', 'nB1', 'nB2', 'barS', 'nS', 'xS'],

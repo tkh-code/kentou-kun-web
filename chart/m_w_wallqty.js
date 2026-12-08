@@ -49,6 +49,31 @@
   CHART.register({
     id: 'w_wallqty', group: '木造', no: '木-22', title: '木造壁量計算（旧基準・四分割法・N値）',
     ref: '令46条4項（令和7年改正前）、平12建告1352・1460、グレー本（N値計算法）',
+    figure: function (v) {
+      var G = CHART.fig, T = G.T, L = G.L, R = G.R;
+      var rows = String(v.walls || '').split(/[\n;]/).map(function (x) { return x.split(/[,，、\t]/).map(function (y) { return y.trim(); }); }).filter(function (r) { return r.length >= 7 && isFinite(+r[2]) && isFinite(+r[5]) && isFinite(+r[6]); });
+      var ns = v.nst === '平屋' ? 1 : v.nst === '3階建て' ? 3 : 2, out = [];
+      for (var fl = 1; fl <= ns; fl++) {
+        var ws = rows.filter(function (r) { return +r[0] === fl; });
+        if (!ws.length) continue;
+        var ext = [].concat(v['ext' + fl] || []).map(Number), xs = [], ys = [];
+        ws.forEach(function (r) { var l = +r[2], a = (+r[3]) * Math.PI / 180, cx = +r[5], cy = +r[6]; xs.push(cx - l / 2 * Math.cos(a), cx + l / 2 * Math.cos(a)); ys.push(cy - l / 2 * Math.sin(a), cy + l / 2 * Math.sin(a)); });
+        var hasE = ext.length >= 4 && ext[1] > ext[0] && ext[3] > ext[2];
+        var xa = hasE ? ext[0] : Math.min.apply(null, xs), xb = hasE ? ext[1] : Math.max.apply(null, xs), ya = hasE ? ext[2] : Math.min.apply(null, ys), yb = hasE ? ext[3] : Math.max.apply(null, ys);
+        var dx = Math.max(xb - xa, 1), dy = Math.max(yb - ya, 1), k = Math.min(260 / dx, 170 / dy), x0 = 50, y0 = 24, s = '';
+        s += R(x0, y0, dx * k, dy * k, { fill: '#f4f1ea', w: 1 });
+        ws.forEach(function (r) {
+          var l = +r[2], a = (+r[3]) * Math.PI / 180, cx = +r[5], cy = +r[6], ax = x0 + (cx - xa) * k, ay = y0 + (cy - ya) * k, ddx = l / 2 * Math.cos(a) * k, ddy = l / 2 * Math.sin(a) * k, hor = Math.abs(Math.cos(a)) > 0.5;
+          s += L(ax - ddx, ay - ddy, ax + ddx, ay + ddy, { w: 3.4 });
+          s += T(hor ? ax : ax + 6, hor ? ay - 6 : ay + 3, r[4], { size: 9, c: '#5d6b77', a: hor ? 'middle' : 'start' });
+        });
+        s += G.dimH(x0, x0 + dx * k, y0 + dy * k + 22, 'X ' + (Math.round(dx * 100) / 100) + ' m') + G.dimV(x0 - 16, y0, y0 + dy * k, 'Y ' + (Math.round(dy * 100) / 100) + ' m');
+        s += T(x0, y0 + dy * k + 38, '太線：耐力壁（数字は倍率）', { a: 'start', size: 10, c: '#5d6b77' });
+        out.push({ title: fl + '階 耐力壁の配置（' + ws.length + ' 本）', svg: G.svg(Math.max(x0 + dx * k + 30, 220), dy * k + 72, s) });
+      }
+      if (!out.length) out.push({ title: '耐力壁の配置', svg: G.svg(240, 40, T(120, 24, '耐力壁を入力してください')) });
+      return out;
+    },
     inputs: [
       { h: '建物' },
       { key: 'nst', label: '階数', type: 'sel', options: ['平屋', '2階建て', '3階建て'], def: '2階建て' },

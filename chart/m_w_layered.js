@@ -12,6 +12,20 @@
   C.register({
     id: 'w_layered', group: '木造', no: '木-4', title: '重ね梁の設計',
     ref: '木質構造接合部設計マニュアル（重ね梁）、平12建告1459',
+    figure: function (v) {
+      var G = CHART.fig, T = G.T, R = G.R, ok = function (x, d) { x = +x; return x > 0 ? x : d; };
+      var bf = ok(v.bf, 210), hf = ok(v.hf, 105), bw = ok(v.bw, 105), hw = ok(v.hw, 210), nw = Math.max(1, Math.round(ok(v.nw, 1)));
+      var out = [G.beam({ sup: 'simple', L: v.L, w: 'w = ' + v.wa + ' kN/m2 × ' + v.B + ' m', title: '梁のモデル（単純梁）' })];
+      var tot = hf + hw, k = Math.min(160 / tot, 150 / bf), x0 = 60, y0 = 20, s = '';
+      s += R(x0, y0, bf * k, hf * k, { fill: '#e8d9c0', w: 1.4 });
+      var gap = Math.max(0, (bf - bw * nw) / (nw + 1));
+      for (var i = 0; i < nw; i++) { var wx = x0 + (gap + i * (bw + gap)) * k; s += R(wx, y0 + hf * k, bw * k, hw * k, { fill: '#e8d9c0', w: 1.4 }); }
+      s += G.dimH(x0, x0 + bf * k, y0 + tot * k + 22, 'bf = ' + bf) + G.dimV(x0 - 14, y0, y0 + hf * k, 'hf = ' + hf) + G.dimV(x0 - 14, y0 + hf * k, y0 + tot * k, 'hw = ' + hw);
+      s += T(x0 + bf * k + 10, y0 + hf * k / 2 + 4, 'フランジ', { a: 'start', size: 10.5 });
+      s += T(x0 + bf * k + 10, y0 + hf * k + 16, 'ウェブ bw = ' + bw + ' × ' + nw + ' 枚', { a: 'start', size: 10.5 });
+      out.push({ title: '断面（T・I 形の重ね梁）', svg: G.svg(x0 + bf * k + 150, tot * k + 56, s) });
+      return out;
+    },
     inputs: [{ h: '荷重・スパン' },
       { key: 'wa', label: '床荷重（TL）', sym: 'w', unit: 'kN/m2', def: 2.15 },
       { key: 'B', label: '負担幅', sym: 'B', unit: 'm', def: 1.2 },

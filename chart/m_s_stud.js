@@ -24,6 +24,33 @@
   CHART.register({
     id: 's_stud', group: 'S', no: 'S-2', title: '頭付きスタッドの設計',
     ref: '各種合成構造設計指針 第1編 合成ばり（(5)(6)(13) 式）、RC規準（協力幅）',
+    figure: function (v) {
+      var G = CHART.fig, s = '', i, j;
+      function comp(sec, o) {
+        var p = CHART.steel && CHART.steel.get ? CHART.steel.get(sec) : null;
+        if (!p) return null;
+        var s = '', ts = 22, y0 = 46, gap = (+o.hd || 0) > 0 ? 10 : 0, aL = +o.aL > 0, aR = +o.aR > 0, wl = aL ? 110 : 0, wr = aR ? 110 : 0, cx = 70 + wl;
+        var Hh = p.H || p.D, Bb = p.B || p.D, k = Math.min(100 / Hh, 90 / Bb), w = Bb * k, h = Hh * k, tw = Math.max(1.5, (p.tw || p.t || 6) * k), tf = Math.max(1.5, (p.tf || p.t || 6) * k);
+        var by = y0 + ts + gap, xl = cx - Math.max(wl, w / 2 + 15), xr = cx + Math.max(wr, w / 2 + 15), bx = cx - w / 2;
+        s += G.R(xl, y0, xr - xl, ts, { fill: '#f1ece0', w: 1.3 });
+        s += G.P('M' + bx + ' ' + by + 'h' + w + 'v' + tf + 'H' + (cx + tw / 2) + 'V' + (by + h - tf) + 'H' + (bx + w) + 'v' + tf + 'H' + bx + 'v' + (-tf) + 'H' + (cx - tw / 2) + 'V' + (by + tf) + 'H' + bx + 'Z', { fill: '#e9edf1' });
+        var nr = Math.max(0, Math.round(+o.rows) || 0), gg = (+o.g || 100) * k;
+        for (var i = 0; i < nr; i++) { var sx = cx + (nr === 1 ? 0 : (i - (nr - 1) / 2) * Math.min(gg, w * 0.8 / (nr - 1))); s += G.L(sx, by, sx, y0 + 5, { w: 1.6 }) + G.L(sx - 3, y0 + 5, sx + 3, y0 + 5, { w: 1.6 }); }
+        if (aL) s += G.dimH(xl, cx, y0 - 14, 'a1/2 = ' + (+o.aL / 2) + ' m');
+        if (aR) s += G.dimH(cx, xr, y0 - 14, 'a2/2 = ' + (+o.aR / 2) + ' m');
+        s += G.T(xr + 8, y0 + 14, 't = ' + o.t + (+o.hd ? "、t' = " + o.hd : '') + ' mm', { a: 'start', size: 10.5 });
+        s += G.T(xr + 8, by + h / 2, p.name, { a: 'start', size: 10.5 });
+        return { title: o.title, svg: G.svg(xr + 8 + Math.max(110, p.name.length * 6.5), by + h + 20, s) };
+      }
+      var c = comp(v.sec, { aL: v.aL, aR: v.aR, t: v.t, hd: 0, rows: v.rows, g: v.g, title: '合成梁の断面（スタッド ' + v.rows + ' 列、φ' + v.d + '）' });
+      var nr = Math.max(1, Math.round(+v.rows) || 1), x1 = 30, x2 = 330, y = 70, hw = nr > 1 ? 14 : 0;
+      s += G.R(x1, y - 22, x2 - x1, 44, { fill: '#e9edf1' });
+      for (i = 0; i < 6; i++) for (j = 0; j < nr; j++) s += G.C(x1 + 30 + i * 48, y + (nr === 1 ? 0 : (j - (nr - 1) / 2) * 2 * hw / Math.max(1, nr - 1) * 1), 3.5, { fill: '#1f2a33' });
+      s += G.L(x1 + 30, y + 38, x1 + 78, y + 38, { w: 0.8 }) + G.L(x1 + 30, y + 34, x1 + 30, y + 42, { w: 0.8 }) + G.L(x1 + 78, y + 34, x1 + 78, y + 42, { w: 0.8 }) + G.T(x1 + 54, y + 53, '@ ' + v.pitch + ' mm', { size: 10.5 });
+      if (nr > 1) s += G.dimV(x2 - 8, y - hw, y + hw, 'g = ' + v.g);
+      s += G.T(x1, y - 28, 'φ' + v.d + ' スタッド（梁上フランジ・平面）', { a: 'start', size: 10.5 });
+      return [c, { title: 'スタッドの配置（平面）', svg: G.svg(360, 134, s) }];
+    },
     inputs: [
       { h: '鉄骨梁' },
       { key: 'sec', label: '断面', type: 'sec', kinds: ['H'], def: 'H-600x250x12x22' },

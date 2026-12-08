@@ -41,6 +41,24 @@
   CHART.register({
     id: 'w_diaph', group: '木造', no: '木-24', title: '水平構面の詳細計算（根太なし）',
     ref: 'グレー本 2025年版 3.2・3.5(2)・表3.3.1',
+    figure: function (v) {
+      var G = CHART.fig, T = G.T, L = G.L, R = G.R, C = G.C;
+      var W = +v.W > 0 ? +v.W : 910, Lp = +v.Lp > 0 ? +v.Lp : 1820;
+      var num = function (s) { return String(s || '').split(/[,，、\s]+/).map(Number).filter(isFinite); };
+      var ys = num(v.ys), xs = num(v.xs);
+      var ex = String(v.extra || '').split(/[;\n]/).map(function (t) { return num(t); }).filter(function (p) { return p.length >= 2; });
+      var k = Math.min(150 / W, 260 / Lp), w = W * k, h = Lp * k, x0 = 60, y0 = 24, s = '';
+      s += R(x0, y0, w, h, { fill: '#f4f1ea', w: 1.4 });
+      ys.forEach(function (y) { s += L(x0, y0 + y * k, x0 + w, y0 + y * k, { w: 0.6, c: '#5d6b77', dash: '4 2' }); });
+      ys.forEach(function (y) { xs.forEach(function (x) { s += C(x0 + x * k, y0 + y * k, 1.8, { fill: '#1f2a33', w: 0 }); }); });
+      ex.forEach(function (p) { s += C(x0 + p[0] * k, y0 + p[1] * k, 2.6, { fill: '#c62828', w: 0 }); });
+      s += G.dimH(x0, x0 + w, y0 + h + 22, '幅 W = ' + W + ' mm') + G.dimV(x0 - 16, y0, y0 + h, '長さ L = ' + Lp + ' mm');
+      s += T(x0 + w + 10, y0 + 14, v.nail || '', { a: 'start', size: 10.5 });
+      s += T(x0 + w + 10, y0 + 30, '釘列 ' + ys.length + ' 本 × 各 ' + xs.length + ' 本', { a: 'start', size: 10.5 });
+      s += T(x0 + w + 10, y0 + 46, '破線：受け材（釘列）', { a: 'start', size: 10, c: '#5d6b77' });
+      if (ex.length) s += T(x0 + w + 10, y0 + 62, '赤点：追加の釘', { a: 'start', size: 10, c: '#c62828' });
+      return [{ title: '面材 1 枚の釘配列', svg: G.svg(x0 + w + 150, h + 60, s) }];
+    },
     inputs: [
       { h: '面材と釘' },
       { key: 'nail', label: '面材と釘', type: 'sel', options: Object.keys(NAIL).concat(['任意']), def: '合板24mm＋N75' },

@@ -20,6 +20,27 @@
   C.register({
     id: 'f_fsbeam', group: '基礎', no: '基-1', title: '基礎小梁の設計',
     ref: 'RC規準（2024）9条 解説図9.3・13条・15条、平12建告1459',
+    figure: function (v, K) {
+      var G = CHART.fig, out = [], up = v.dir === 'up', L = +v.L > 0 ? +v.L : undefined, i, parts = [];
+      for (i = 0; i < 3; i++) if (v.wq && v.wq[i] && v.nq && v.nq[i]) parts.push(v.wq[i] + 'kN/m2×a' + ((v.aq || [])[i] || '?') + 'm');
+      var lab = (up ? '接地圧（上向き）' : '床荷重') + ' ' + (parts.join(' + ') || 'w'), mk = ['左端', '中央', '右端'];
+      if (!up) out.push(G.beam({ sup: 'fixed', L: L, w: lab, marks: mk, title: '基礎小梁（荷重と支持）' }));
+      else {
+        var x1 = 40, x2 = 340, y = 40, s = '', xs;
+        s += G.R(x1, y - 3, x2 - x1, 6, { fill: '#e9edf1' });
+        s += G.L(x1, y - 22, x1, y + 22, { w: 2 }) + G.L(x2, y - 22, x2, y + 22, { w: 2 });
+        for (i = 0; i <= 10; i++) { xs = x1 + (x2 - x1) * i / 10; s += G.L(xs, y + 34, xs, y + 6, { w: 1 }) + G.P('M' + (xs - 3.5) + ' ' + (y + 12) + 'L' + xs + ' ' + (y + 5) + 'L' + (xs + 3.5) + ' ' + (y + 12) + 'Z', { fill: '#1f2a33', w: 0.6 }); }
+        s += G.L(x1, y + 34, x2, y + 34, { w: 1 }) + G.T((x1 + x2) / 2, y + 48, lab, { size: 10.5 });
+        mk.forEach(function (m, j) { s += G.T(x1 + (x2 - x1) * j / 2, y - 28, m, { size: 10, c: '#5d6b77' }); });
+        if (L) s += G.dimH(x1, x2, y + 70, "l' = " + L + ' m');
+        out.push({ title: '基礎小梁（接地圧を上向きに受ける）', svg: G.svg(380, y + 80, s) });
+      }
+      var cov = Math.max(10, (+v.dtT || 60) - (rc.dia(String(v.barM || '')) || 22) / 2);
+      var sec = G.rcSec({ b: +v.b, D: +v.D, top: (v.nT || [])[0] || 0, bot: (v.nB || [])[0] || 0, dia: v.barM, cover: cov, st: (v.nS || 0) + '-' + v.barS + '@' + v.xS, title: '梁断面（左端）' });
+      sec.svg = sec.svg.replace(/(<text x="[\d.]+" y=")([\d.]+)("[^>]*>B = )/, function (m, a1, y, c) { return a1 + (y - 6) + c; });
+      out.push(sec);
+      return out;
+    },
     inputs: [
       { h: '形状' },
       { key: 'L', label: 'スパン（内法）', sym: "l'", unit: 'm', def: 5.725 },

@@ -12,9 +12,35 @@
     driven: { l: '既製杭・鋼管杭 打込み', a: 300, b: 10 / 3, g: 1 / 2, W: false }
   };
 
+/*FZ-BEGIN*/
+  function fzArr(x1, y1, x2, y2) {
+    var G = CHART.fig, a = Math.atan2(y2 - y1, x2 - x1), s = 7, co = Math.cos, si = Math.sin;
+    return G.L(x1, y1, x2, y2, { w: 1.4 }) + G.P('M' + x2 + ' ' + y2 + 'L' + (x2 - s * co(a - 0.4)) + ' ' + (y2 - s * si(a - 0.4)) + 'L' + (x2 - s * co(a + 0.4)) + ' ' + (y2 - s * si(a + 0.4)) + 'Z', { fill: '#1f2a33', w: 0.6 });
+  }
+  function fzRows(s) { return String(s == null ? '' : s).split(/[;；\n]/).map(function (t) { return t.trim(); }).filter(Boolean).map(function (t) { return t.split(/[,，、\s]+/).filter(function (x) { return x !== ''; }); }); }
+  function fzGround(x1, x2, y) { var G = CHART.fig, s = G.L(x1, y, x2, y, { w: 1.6 }); for (var x = x1 + 5; x < x2; x += 7) s += G.L(x, y, x - 5, y + 7, { w: 0.6 }); return s; }
+  function fzAdd(fig, extra) { return { title: fig.title, svg: fig.svg.replace(/<\/svg>$/, extra + '</svg>') }; }
+  function fzMom(x, y, r) { var G = CHART.fig; return G.P('M' + (x + r) + ' ' + y + 'A ' + r + ' ' + r + ' 0 1 1 ' + x + ' ' + (y - r), { w: 1.3 }) + G.P('M' + (x + 6) + ' ' + (y - r) + 'L' + (x - 1) + ' ' + (y - r - 4) + 'L' + (x - 1) + ' ' + (y - r + 4) + 'Z', { fill: '#1f2a33', w: 0.5 }); }
+  function fzFig(v) {
+    var G = CHART.fig, Lp = +v.Lp, ls = +v.Ls || 0, lc = +v.Lc || 0, rest = Math.max(0, Lp - ls - lc), ly = [], tx = '', k = 180 / Lp, y = 30;
+    function add(name, h, a, b) {
+      if (!(h > 0)) return;
+      ly.push({ name: name, h: h });
+      tx += G.T(128, y + h * k / 2 - 1, a, { a: 'start', size: 10 }) + G.T(128, y + h * k / 2 + 11, b, { a: 'start', size: 10, c: '#5d6b77' });
+      y += h * k;
+    }
+    add('砂質土', ls, 'Ns = ' + v.Ns, 'Ls = ' + ls + ' m');
+    add('粘性土', lc, 'qu = ' + v.qu, 'Lc = ' + lc + ' m');
+    add('支持層', rest, 'N = ' + v.N, rest + ' m（先端）');
+    var fig = G.pile({ L: Lp, D: v.D, Db: v.type === 'cast' ? v.Db : 0, N: v.Nd > 0 ? 'N = ' + v.Nd + ' kN' : '軸力 N', layers: ly, title: '杭と地層（層の並びは概念）' });
+    return [fzAdd(fig, tx)];
+  }
+
+/*FZ-END*/
   C.register({
     id: 'f_pile', group: '基礎', no: '3-11', title: '杭の許容支持力',
     ref: '平成13年国交告第1113号 第5／チャート8 マニュアル 3-11',
+    figure: fzFig, /*FZ*/
     inputs: [
       { h: '杭' },
       { key: 'type', label: '杭の種類', type: 'sel', def: 'cast', options: Object.keys(TYPES).map(function (k) { return { v: k, l: TYPES[k].l }; }) },

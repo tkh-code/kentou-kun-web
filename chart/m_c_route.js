@@ -31,6 +31,31 @@
       { key: 'Re', label: '偏心率の最大値（0 で未確認）', sym: 'Re', def: 0 },
       { key: 'c1791', label: '昭55建告1791号の規定（S 第2・RC 第3・木 第1）', type: 'sel', options: YN, def: '満たす' }
     ],
+    figure: function (v, K) {
+      var G = CHART.fig, outs = (K && K.outs) || {}, nf = function (x) { return String(+(+x).toPrecision(5)); }, s = '';
+      var n = Math.max(1, Math.round(v.n) || 1), nb = Math.max(0, Math.round(v.nb) || 0), H = v.H > 0 ? v.H : 1, He = v.He > 0 ? Math.min(v.He, H) : H;
+      var hp = 170, k = hp / H, gy = 40 + hp, bx = 130, bw = 120, eaveY = gy - He * k, ridgeY = gy - H * k;
+      var fl = Math.min(n, 15), hb = He * k / fl;
+      s += G.R(bx, eaveY, bw, gy - eaveY, { fill: '#f4f1ea' });
+      for (var i = 1; i < fl; i++) s += G.L(bx, gy - hb * i, bx + bw, gy - hb * i, { w: 0.7 });
+      if (H > He + 1e-9) s += G.P('M' + (bx - 8) + ' ' + eaveY + 'L' + (bx + bw / 2) + ' ' + ridgeY + 'L' + (bx + bw + 8) + ' ' + eaveY, { w: 1.6 });
+      else s += G.L(bx - 8, eaveY, bx + bw + 8, eaveY, { w: 1.6 });
+      s += G.L(bx - 40, gy, bx + bw + 40, gy, { w: 2 }) + G.T(bx - 44, gy + 4, 'GL', { a: 'end', size: 10 });
+      if (nb > 0) { var db = Math.min(3, nb) * 26; for (var j = 0; j < Math.min(nb, 3); j++) s += G.R(bx, gy + j * 26, bw, 26, { fill: '#e2e6ea' }); s += G.T(bx + bw / 2, gy + db + 14, '地下 ' + nb + ' 階', { size: 10 }); }
+      s += G.T(bx + bw / 2, eaveY + 15, '地上 ' + n + ' 階', { size: 11 });
+      s += G.dimV(bx + bw + 30, ridgeY, gy, 'H = ' + nf(v.H) + ' m');
+      if (He < H - 1e-9) s += G.dimV(bx - 34, eaveY, gy, '軒高 ' + nf(v.He) + ' m');
+      var by = gy + (nb > 0 ? Math.min(3, nb) * 26 + 34 : 24);
+      if (v.kind === 'S造' && v.span > 0) { s += G.dimH(bx, bx + bw, by + 10, '最大スパン ' + nf(v.span) + ' m'); by += 24; }
+      s += G.T(bx + bw / 2, 22, v.kind + '　延べ ' + nf(v.A) + ' m2', { size: 11 });
+      var res = '';
+      if (outs.route) {
+        var r = outs.route.value, g = outs.go ? outs.go.value : 0;
+        res = (g ? '法20条1項 ' + ['', '一号', '二号', '三号', '四号'][g] + '　' : '') + (['構造計算不要（仕様規定）', 'ルート1', 'ルート2', 'ルート3', '時刻歴応答解析'][r] || '');
+      }
+      if (res) s += G.T(bx + bw / 2, by + 20, '判定：' + res, { size: 11 });
+      return [{ title: '建物の規模（模式図、階高は等分）', svg: G.svg(bx + bw + 160, by + 34, s) }];
+    },
     calc: function (v, K) {
       var n = Math.round(v.n), H = v.H, He = v.He, A = v.A, kind = v.kind;
       if (!(n >= 1 && H > 0 && He > 0 && A > 0)) K.stop('階数・高さ・軒高・延べ面積を入力');

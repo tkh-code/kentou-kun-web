@@ -21,6 +21,23 @@
   C.register({
     id: 'w_connector', group: '木造', no: '木-6', title: 'ホームコネクタ接合部の耐力',
     ref: 'ホームコネクタ接合部の設計法（メーカー資料）',
+    figure: function (v) {
+      var G = CHART.fig, T = G.T, L = G.L, R = G.R, C = G.C, arr = function (x, n) { x = [].concat(x == null ? [] : x); var o = []; for (var i = 0; i < (n || 4); i++) o.push(+x[i] || 0); return o; };
+      var g = arr(v.g), m = arr(v.m), q = arr(v.q), nq = arr(v.nq), b = +v.b > 0 ? +v.b : 120;
+      var mx = Math.max.apply(null, g.concat(q).concat([50])), D = mx + 40, k = Math.min(210 / D, 1.2), h = D * k, x0 = 70, y0 = 30, w = 70, s = '', i;
+      s += R(x0, y0, w, h, { fill: '#e8d9c0', w: 1.4 });
+      s += T(x0 + w / 2, y0 - 8, '圧縮縁', { size: 10, c: '#5d6b77' });
+      function rod(p, nn, lab) {
+        if (!(p > 0 && nn > 0)) return '';
+        var yy = y0 + p * k, t = L(x0 - 14, yy, x0 + w + 14, yy, { w: 2.2 }) + C(x0 - 14, yy, 3, { fill: '#1f2a33' }) + C(x0 + w + 14, yy, 3, { fill: '#1f2a33' });
+        t += L(x0 + w + 24, y0, x0 + w + 24, yy, { w: 0.6, c: '#5d6b77' }) + T(x0 + w + 30, yy + 4, lab + ' ' + p + 'mm × ' + nn + '本', { a: 'start', size: 10.5 });
+        return t;
+      }
+      for (i = 0; i < 4; i++) { s += rod(q[i], nq[i], '圧縮側'); s += rod(g[i], m[i], '引張側'); }
+      s += G.dimH(x0, x0 + w, y0 + h + 22, 'b = ' + b + ' mm');
+      s += T(x0 + w / 2, y0 + h + 40, 'コネクタ φ' + (v.d || '') + '、定着 ' + (v.l || '') + ' mm', { size: 10.5 });
+      return [{ title: '木部材の断面とコネクタ位置（圧縮縁から）', svg: G.svg(x0 + w + 200, h + 76, s) }];
+    },
     inputs: [{ h: 'コネクタ' },
       { key: 'd', label: '外径', sym: 'd', unit: 'mm', def: 18 },
       { key: 'dh', label: '先孔径（通常 d+3）', sym: 'dh', unit: 'mm', def: 21 },

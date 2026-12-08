@@ -14,6 +14,13 @@
   CHART.register({
     id: 's_sbeam', group: 'S', no: '4-1', title: '小梁の設計',
     ref: 'S規準 2005（5.3〜5.9・6.1・6.2・表5.2）、チャート8 マニュアル 4-1',
+    figure: function (v) {
+      var G = CHART.fig, dir = v.direct === 'する', two = v.type === '二連梁', sup = v.type === '片持梁' ? 'cant' : 'simple';
+      var hasL = !dir && (+v.w || +v.P), y = hasL ? 66 : 28;
+      var f = G.beam({ sup: sup, L: v.L, w: !dir && +v.w ? 'w = ' + v.w + ' kN/m' : null, P: !dir && +v.P ? 'P = ' + v.P + ' kN' : null, title: (v.type || '単純梁') + (dir ? '（設計応力を直接入力）' : '') + (+v.N ? '　N = ' + v.N + ' kN' : '') });
+      if (two) f.svg = f.svg.replace('</svg>', G.P('M190 ' + (y + 3) + 'L182 ' + (y + 14) + 'H198Z', { fill: '#fff' }) + G.L(178, y + 17, 202, y + 17) + '</svg>');
+      return [f, G.steelSec(v.sec, '断面')];
+    },
     inputs: [
       { h: '基本' },
       { key: 'type', label: '梁の種別', type: 'sel', options: ['単純梁', '二連梁', '片持梁'], def: '単純梁' },

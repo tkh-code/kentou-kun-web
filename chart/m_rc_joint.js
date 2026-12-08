@@ -13,9 +13,55 @@
   };
   var BS = ['左の梁', '右の梁'];
 
+  function figJoint(v) {
+  var G = C.fig, T = G.T, L = G.L, R = G.R, Cc = G.C, P = G.P, INK = '#1f2a33', MUTE = '#5d6b77', FILL = '#e9edf1';
+  var r = function (x) { return Math.round(x * 10) / 10; };
+  function arr(x1, y1, x2, y2, w) { var a = Math.atan2(y2 - y1, x2 - x1), h = 7; return L(x1, y1, x2, y2, { w: w || 1.6 }) + P('M' + r(x2 - h * Math.cos(a - 0.4)) + ' ' + r(y2 - h * Math.sin(a - 0.4)) + 'L' + r(x2) + ' ' + r(y2) + 'L' + r(x2 - h * Math.cos(a + 0.4)) + ' ' + r(y2 - h * Math.sin(a + 0.4)) + 'Z', { fill: INK, w: 0.6 }); }
+  function hatch(x1, y1, x2, y2, nx, ny) { var len = Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)) || 1, ux = (x2 - x1) / len, uy = (y2 - y1) / len, s = ''; for (var d = 0; d <= len; d += 7) { var px = x1 + ux * d, py = y1 + uy * d; s += L(px, py, px + nx * 7 + ux * 5, py + ny * 7 + uy * 5, { w: 0.8 }); } return s; }
+  function mom(cx, cy, rd, cw) { var a0 = -40 * Math.PI / 180, a1 = 220 * Math.PI / 180; if (!cw) { var t = a0; a0 = a1; a1 = t; } var x0 = cx + rd * Math.cos(a0), y0 = cy + rd * Math.sin(a0), x1 = cx + rd * Math.cos(a1), y1 = cy + rd * Math.sin(a1), ta = a1 + (cw ? 1 : -1) * Math.PI / 2, h = 6; return P('M' + r(x0) + ' ' + r(y0) + 'A' + rd + ' ' + rd + ' 0 1 ' + (cw ? 1 : 0) + ' ' + r(x1) + ' ' + r(y1), { w: 1.4 }) + P('M' + r(x1) + ' ' + r(y1) + 'L' + r(x1 - h * Math.cos(ta - 0.45)) + ' ' + r(y1 - h * Math.sin(ta - 0.45)) + 'L' + r(x1 - h * Math.cos(ta + 0.45)) + ' ' + r(y1 - h * Math.sin(ta + 0.45)) + 'Z', { fill: INK, w: 0.6 }); }
+  function pinS(x, y) { return P('M' + r(x) + ' ' + r(y) + 'L' + r(x - 8) + ' ' + r(y + 13) + 'H' + r(x + 8) + 'Z', { fill: '#fff' }) + L(x - 12, y + 13, x + 12, y + 13); }
+  function dia(n) { return C.rc.dia(n) || 0; }
+    var sh = SHAPE[v.shape] || SHAPE['十字形'], out = [], s = '';
+    var kk = 0.07, wc = Math.max(20, (v.Dc || 600) * kk), cx = 230, cy = 132, i0 = sh.bl ? 0 : 1;
+    var db = Math.max(24, Math.max(sh.bl ? v.Db[0] : 0, sh.br ? v.Db[1] : 0) * kk);
+    var bl = 120, ch = 80;
+    // 柱（上・下）
+    if (sh.cu) s += R(cx - wc / 2, cy - db / 2 - ch, wc, ch, { fill: FILL, w: 1.2 }) + L(cx - wc / 2 - 6, cy - db / 2 - ch, cx + wc / 2 + 6, cy - db / 2 - ch, { dash: '3 3', w: 0.8 });
+    if (sh.cd) s += R(cx - wc / 2, cy + db / 2, wc, ch, { fill: FILL, w: 1.2 }) + L(cx - wc / 2 - 6, cy + db / 2 + ch, cx + wc / 2 + 6, cy + db / 2 + ch, { dash: '3 3', w: 0.8 });
+    // 梁
+    var dbL = Math.max(20, v.Db[0] * kk), dbR = Math.max(20, v.Db[1] * kk);
+    if (sh.bl) s += R(cx - wc / 2 - bl, cy - dbL / 2, bl, dbL, { fill: FILL, w: 1.2 }) + L(cx - wc / 2 - bl, cy - dbL / 2 - 6, cx - wc / 2 - bl, cy + dbL / 2 + 6, { dash: '3 3', w: 0.8 });
+    if (sh.br) s += R(cx + wc / 2, cy - dbR / 2, bl, dbR, { fill: FILL, w: 1.2 }) + L(cx + wc / 2 + bl, cy - dbR / 2 - 6, cx + wc / 2 + bl, cy + dbR / 2 + 6, { dash: '3 3', w: 0.8 });
+    // 接合部（網掛け）
+    var jh = Math.max(sh.bl ? dbL : 0, sh.br ? dbR : 0, 24);
+    s += R(cx - wc / 2, cy - jh / 2, wc, jh, { fill: '#d9dee3', w: 1.6 });
+    s += T(cx, cy + 4, '接合部', { size: 10.5 });
+    // 梁主筋（上下端筋）
+    if (sh.bl) s += L(cx - wc / 2 - bl + 4, cy - dbL / 2 + 6, cx + wc / 2 - 6, cy - dbL / 2 + 6, { w: 2.4 }) + L(cx - wc / 2 - bl + 4, cy + dbL / 2 - 6, cx + wc / 2 - 6, cy + dbL / 2 - 6, { w: 2.4 });
+    if (sh.br) s += L(cx - wc / 2 + 6, cy - dbR / 2 + 6, cx + wc / 2 + bl - 4, cy - dbR / 2 + 6, { w: 2.4 }) + L(cx - wc / 2 + 6, cy + dbR / 2 - 6, cx + wc / 2 + bl - 4, cy + dbR / 2 - 6, { w: 2.4 });
+    // 梁端の曲げ（地震時：左は時計回り、右も時計回り＝逆向きの水平力）と柱せん断
+    if (sh.bl) s += mom(cx - wc / 2 - 34, cy - dbL / 2 - 14, 11, true);
+    if (sh.br) s += mom(cx + wc / 2 + 34, cy - dbR / 2 - 14, 11, true);
+    if (sh.cu) s += arr(cx - wc / 2 - 30, cy - db / 2 - ch + 14, cx - wc / 2 - 2, cy - db / 2 - ch + 14, 1.6);
+    if (sh.cd) s += arr(cx + wc / 2 + 30, cy + db / 2 + ch - 14, cx + wc / 2 + 2, cy + db / 2 + ch - 14, 1.6);
+    s += T(cx - wc / 2 - 34, cy - dbL / 2 - 32, 'M', { size: 10, c: MUTE });
+    // 寸法・名称
+    if (sh.bl) { s += T(cx - wc / 2 - 6, cy + dbL / 2 + 16, '左の梁 L = ' + v.L[0] + ' m（柱芯間）', { a: 'end', size: 10.5 }) + T(cx - wc / 2 - 6, cy + dbL / 2 + 31, 'B×D = ' + v.bb[0] + '×' + v.Db[0] + '　' + v.nTop[0] + '-' + v.barT + ' / ' + v.nBot[0] + '-' + v.barB, { a: 'end', size: 10, c: MUTE }); }
+    if (sh.br) { s += T(cx + wc / 2 + 6, cy + dbR / 2 + 16, '右の梁 L = ' + v.L[1] + ' m（柱芯間）', { a: 'start', size: 10.5 }) + T(cx + wc / 2 + 6, cy + dbR / 2 + 31, 'B×D = ' + v.bb[1] + '×' + v.Db[1] + '　' + v.nTop[1] + '-' + v.barT + ' / ' + v.nBot[1] + '-' + v.barB, { a: 'start', size: 10, c: MUTE }); }
+    if (sh.cu) s += T(cx + wc / 2 + 10, cy - db / 2 - ch / 2, '上の柱 H = ' + v.H[0] + ' m', { a: 'start', size: 10.5 });
+    if (sh.cd) s += T(cx + wc / 2 + 10, cy + db / 2 + ch / 2 + 16, '下の柱 H = ' + v.H[1] + ' m', { a: 'start', size: 10.5 });
+    s += T(cx, cy - db / 2 - ch - 8, '柱 B×D = ' + v.bc + '×' + v.Dc, { a: 'middle', size: 10, c: MUTE });
+    var wd = 460, ht = cy + db / 2 + ch + 36;
+    out.push({ title: '接合部の形（' + v.shape + '、網掛けが接合部、太線は梁主筋）', svg: G.svg(wd, ht, s) });
+    var ib = sh.bl ? 0 : 1;
+    out.push(G.rcSec({ b: v.bb[ib], D: v.Db[ib], top: v.nTop[ib], bot: v.nBot[ib], dia: v.barT, diaB: v.barB, title: '梁の断面（' + (ib ? '右' : '左') + 'の梁、スラブ筋は除く）' }));
+    return out;
+  }
+
   C.register({
     id: 'rc_joint', group: 'RC', no: '3-19', title: '柱梁接合部の設計',
     ref: 'RC規準（2024）15条3（15.10）〜（15.13）／チャート8 マニュアル 3-19',
+    figure: figJoint,
     inputs: [
       { h: '接合部' },
       { key: 'shape', label: '接合部の形状', type: 'sel', def: '十字形', options: Object.keys(SHAPE) },

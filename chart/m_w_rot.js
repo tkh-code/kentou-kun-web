@@ -12,6 +12,23 @@
   C.register({
     id: 'w_rot', group: '木造', no: '木-5', title: '木造接合部の回転剛性',
     ref: '通直集成材を用いたラーメン構造の設計法 p.60（めり込み理論）',
+    figure: function (v) {
+      var G = CHART.fig, T = G.T, L = G.L, R = G.R, ok = function (x, d) { x = +x; return x > 0 ? x : d; };
+      var Xd = ok(v.Xd, 180), Z0 = ok(v.Z0, 120), X0 = ok(v.X0, 50), Y1 = ok(v.Y1, 45), Yp = ok(v.Yp, 60), Zb = ok(v.Zb, 240);
+      var H = Xd + Y1 + 20, k = Math.min(190 / H, 1.1), x0 = 80, y0 = 30, w = Z0 * k, h = H * k, s = '';
+      s += R(x0, y0, w, h, { fill: '#e8d9c0', w: 1.4 });
+      s += L(x0 - 12, y0 + h, x0 + w + 12, y0 + h, { w: 2.4 });
+      s += T(x0 + w + 16, y0 + h + 4, '圧縮縁（めり込み）', { a: 'start', size: 10 });
+      var yb = y0 + h - Xd * k;
+      s += L(x0 - 20, yb, x0 + w + 20, yb, { w: 3 });
+      s += R(x0 - 8, yb - X0 * k / 2, 6, X0 * k, { fill: '#1f2a33' }) + R(x0 + w + 2, yb - X0 * k / 2, 6, X0 * k, { fill: '#1f2a33' });
+      s += T(x0 + w + 24, yb + 4, '引張ボルト（座金 ' + X0 + '）', { a: 'start', size: 10 });
+      s += G.dimV(x0 - 34, yb, y0 + h, 'Xd = ' + Xd);
+      s += G.dimH(x0, x0 + w, y0 - 8, 'Z0 = ' + Z0);
+      s += T(x0 + w / 2, y0 + h / 2 + 30, 'Yp = ' + Yp + '、Y1 = ' + Y1, { size: 10, c: '#5d6b77' });
+      s += T(x0 + w / 2, y0 + h + 22, 'ボルトの有効長 Zb = ' + Zb + ' mm', { size: 10.5 });
+      return [{ title: '接合部の概略（めり込み＋ボルト引張）', svg: G.svg(x0 + w + 170, h + 60, s) }];
+    },
     inputs: [{ h: '材料' },
       { key: 'E', label: '木材の繊維方向ヤング係数', sym: 'E', unit: 'N/mm2', def: 11768 },
       { key: 'r90', label: '繊維直交ヤング係数の比 E/E⊥', unit: '', def: 50 },

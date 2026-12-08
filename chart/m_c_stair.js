@@ -39,6 +39,28 @@
       { h: 'たわみ' },
       { key: 'dlim', label: 'たわみの制限 δ/L ≦ 1/', def: 250 }
     ],
+    figure: function (v, K) {
+      var G = CHART.fig, nf = function (x) { return String(+(+x).toPrecision(5)); }, out = [], rcb = isRC(v);
+      var sup = v.type === TYPE[2] ? 'cant' : v.type === TYPE[1] ? 'fixed' : 'simple';
+      var ns = isS(v) ? Math.max(1, Math.round(v.ns) || 1) : 1, w1 = v.W1 * v.B / ns / 1e6;
+      var bo = G.beam({
+        sup: sup, L: nf(v.L / 1000), w: 'w1 = ' + nf(w1) + ' kN/m（W1 = ' + nf(v.W1) + ' N/m2 × B = ' + nf(v.B) + ' mm' + (isS(v) ? ' ÷ ' + ns + ' 本' : '') + '）', marks: sup === 'cant' ? ['固定端', '自由端'] : ['', '中央', ''],
+        title: (rcb ? '階段スラブ（幅 B の帯）' : 'ささら桁 1 本') + 'のモデル（' + v.type + (sup === 'fixed' ? '、計算は単純梁' : '') + '）'
+      });
+      out.push(bo);
+      var s = '', x0 = 60, y0 = 24, W = 340;
+      if (rcb) {
+        var bar = rc.bar(v.bar), dia = bar ? bar.name : 'D16', n1 = Math.max(1, Math.round(v.nb) || 1);
+        var o = { b: v.B, D: v.t, dia: dia, cover: Math.max(10, v.dt - (rc.dia ? rc.dia(dia) : 16) / 2), title: '計算幅の断面（B × t、引張側に主筋 ' + n1 + ' 本）' };
+        if (sup === 'cant') o.top = n1; else o.bot = n1;
+        out.push(G.rcSec(o));
+      } else if (v.skind === '平鋼') {
+        var tp = v.ft_, h = v.fh, k = Math.min(110 / Math.max(tp, 1), 170 / Math.max(h, 1), 3), w = tp * k, hh = h * k;
+        s += G.R(x0, y0, w, hh, { fill: '#dfe5ea' }) + G.dimH(x0, x0 + w, y0 + hh + 22, 't = ' + nf(tp)) + G.dimV(x0 - 18, y0, y0 + hh, 'h = ' + nf(h)) + G.T(x0 + w + 16, y0 + hh / 2, '平鋼 ' + nf(tp) + '×' + nf(h) + '（' + v.mat + '）', { a: 'start', size: 10.5 });
+        out.push({ title: 'ささら桁の断面（平鋼）', svg: G.svg(W + 60, y0 + hh + 36, s) });
+      } else out.push(G.steelSec(v.sec, 'ささら桁の断面（' + v.mat + '）'));
+      return out;
+    },
     calc: function (v, K) {
       var L = v.L, B = v.B, cant = v.type === TYPE[2];
       if (!(L > 0 && B > 0 && v.W1 > 0)) K.stop('L・B・W1 を入力');

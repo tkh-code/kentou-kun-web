@@ -136,6 +136,25 @@
       { key: 'T1', label: '建物の周期', sym: 'T', unit: 's', def: 1 },
       { key: 'ref', label: '重ねる告示スペクトル', type: 'sel', options: REF, def: REF[0] }
     ],
+    figure: function (v, K) {
+      var G = CHART.fig, nf = function (x) { return String(+(+x).toPrecision(5)); }, wv;
+      try { wv = readWave(v, new CHART.Calc()); } catch (e) { return [{ title: '入力地震波', svg: G.svg(300, 50, G.T(150, 30, '波形ファイルを選んでください')) }]; }
+      var ag = wv.ag, dt = wv.dt, n = ag.length, W = 520, H = 200, pl = 56, pr = 16, pt = 20, pb = 36, pw = W - pl - pr, ph = H - pt - pb;
+      var amax = 0; ag.forEach(function (a) { if (Math.abs(a) > amax) amax = Math.abs(a); });
+      var td = dt * (n - 1), e = Math.pow(10, Math.floor(Math.log10(amax || 1))), st = amax / e > 5 ? e : amax / e > 2 ? e / 2 : e / 5, ym = Math.ceil((amax || 1) / st) * st;
+      var X = function (t) { return pl + t / (td || 1) * pw; }, Y = function (a) { return pt + (1 - (a + ym) / (2 * ym)) * ph; };
+      var s = '', y;
+      for (y = -ym; y <= ym + 1e-9; y += st) s += G.L(pl, Y(y), W - pr, Y(y), { w: Math.abs(y) < 1e-9 ? 0.9 : 0.4, c: Math.abs(y) < 1e-9 ? '#1f2a33' : '#cfd6dc' }) + G.T(pl - 5, Y(y) + 4, nf(Math.round(y * 100) / 100), { a: 'end', size: 10 });
+      var ts = td > 60 ? 10 : td > 20 ? 5 : td > 8 ? 2 : td > 3 ? 1 : 0.5;
+      for (var t = 0; t <= td + 1e-9; t += ts) s += G.L(X(t), pt + ph, X(t), pt + ph + 4, { w: 0.8 }) + G.T(X(t), pt + ph + 16, nf(Math.round(t * 100) / 100), { size: 10 });
+      // 区間ごとの最大・最小で折れ線にする（点が多くても軽く）
+      var nb = Math.min(n, pw * 2), path = '';
+      if (n <= nb) { for (var i = 0; i < n; i++) path += (i ? 'L' : 'M') + (+X(i * dt).toFixed(1)) + ' ' + (+Y(ag[i]).toFixed(1)); }
+      else { for (var b = 0; b < nb / 2; b++) { var i0 = Math.floor(b * n / (nb / 2)), i1 = Math.min(n, Math.floor((b + 1) * n / (nb / 2))), lo = Infinity, hi = -Infinity; for (var q = i0; q < i1; q++) { lo = Math.min(lo, ag[q]); hi = Math.max(hi, ag[q]); } path += (b ? 'L' : 'M') + (+X(i0 * dt).toFixed(1)) + ' ' + (+Y(lo).toFixed(1)) + 'L' + (+X(i0 * dt).toFixed(1)) + ' ' + (+Y(hi).toFixed(1)); } }
+      s += G.P(path, { w: 0.8 }) + G.R(pl, pt, pw, ph, { w: 0.8 });
+      s += G.T(pl + pw / 2, H - 4, '時刻 (s)　継続 ' + nf(td) + ' s、dt = ' + nf(dt) + ' s、' + n + ' 点、最大 ' + nf(amax) + ' cm/s2', { size: 10.5 }) + G.T(14, pt + ph / 2, '加速度 (cm/s2)', { rot: -90, size: 10.5 });
+      return [{ title: '入力地震波（' + (v.wave.name || '') + '、倍率 ' + nf(v.scale) + '）', svg: G.svg(W, H, s) }];
+    },
     calc: function (v, K) {
       if (!(v.h >= 0 && v.h < 1)) K.stop('減衰定数は 0 以上 1 未満');
       if (!(v.Tmin > 0 && v.Tmax > v.Tmin)) K.stop('周期の範囲を見直してください');

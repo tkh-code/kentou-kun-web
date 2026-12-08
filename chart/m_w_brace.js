@@ -15,6 +15,22 @@
   CHART.register({
     id: 'w_brace', group: '木造', no: '木-23', title: '木造ブレース置換（壁倍率）',
     ref: '壁倍率 1 = 1.96kN/m（令46条・昭56建告1100）、グレー本（許容応力度設計）',
+    figure: function (v) {
+      var G = CHART.fig, T = G.T, L = G.L, R = G.R, ok = function (x) { return isFinite(x) && x > 0; };
+      var row = String(v.list || '').split(/[\n;]/)[0].split(/[,，、\t]/).map(function (s) { return s.trim(); });
+      var a = +row[1], Lw = +row[2], H = +row[3], nm = row[0] || '1';
+      if (!ok(Lw) || !ok(H)) return [{ title: '壁・床', svg: G.svg(240, 40, T(120, 24, '寸法を入力してください')) }];
+      var wall = v.obj === '耐力壁', two = Number(v.nb) !== 1;
+      var k = Math.min(210 / Lw, 150 / H), w = Lw * k, h = H * k, x0 = 60, y0 = 24, s = '';
+      s += R(x0, y0, w, h, { fill: '#f4f1ea', w: 1.4 });
+      s += L(x0, y0 + h, x0 + w, y0, { w: 1.6 });
+      if (two) s += L(x0, y0, x0 + w, y0 + h, { w: 1.6 });
+      s += G.L(x0, y0 + h + 24, x0 + w, y0 + h + 24, { w: 0.8 }) + G.L(x0, y0 + h + 20, x0, y0 + h + 28, { w: 0.8 }) + G.L(x0 + w, y0 + h + 20, x0 + w, y0 + h + 28, { w: 0.8 }) + T(x0 + w / 2, y0 + h + 38, (wall ? 'L = ' : 'L（加力方向） = ') + Lw + ' mm', { size: 10.5 }) + G.dimV(x0 - 16, y0, y0 + h, (wall ? 'H = ' : 'H（直交方向） = ') + H + ' mm');
+      s += T(x0 + w + 10, y0 + 14, nm + (ok(a) ? '（' + (wall ? '壁倍率 ' : '床倍率 ') + a + '）' : ''), { a: 'start', size: 10.5 });
+      s += T(x0 + w + 10, y0 + 30, (two ? 'たすき掛け 2 本' : 'ブレース 1 本') + '（等価）', { a: 'start', size: 10.5 });
+      s += T(x0 + w + 10, y0 + 46, '加力 →', { a: 'start', size: 10, c: '#5d6b77' });
+      return [{ title: (wall ? '耐力壁' : '水平構面') + ' → 等価ブレース（1 件目）', svg: G.svg(x0 + w + 150, h + 70, s) }];
+    },
     inputs: [
       { h: '条件' },
       { key: 'obj', label: '対象', type: 'sel', options: ['耐力壁', '水平構面'], def: '耐力壁' },

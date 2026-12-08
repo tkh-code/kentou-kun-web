@@ -13,6 +13,18 @@
   CHART.register({
     id: 's_srccol', group: 'S', no: 'S-5', title: 'S柱からSRC柱への応力伝達の検討',
     ref: '性能評価を踏まえた超高層建築物の構造設計実務（日本建築センター）、SRC規準（付着）、各種合成構造設計指針 第4編（スタッド）',
+    figure: function (v) {
+      var G = CHART.fig, s = '', cx = 210, th = (+v.th || 60) * Math.PI / 180, bl = 90, bx = cx - Math.cos(th) * bl, by = 150 - Math.sin(th) * bl * 0.9;
+      var a = function (x) { return Array.isArray(x) ? x.join(' / ') : x; };
+      s += G.R(cx - 14, 40, 28, 90, { fill: '#e9edf1' }) + G.R(cx - 24, 130, 48, 130, { fill: '#f4f1ea', w: 1.4 }) + G.R(cx - 12, 130, 24, 130, { fill: '#e9edf1' });
+      s += G.L(cx, 22, cx, 40, { w: 2 }) + G.P('M' + (cx - 4) + ' 32L' + cx + ' 40L' + (cx + 4) + ' 32Z', { fill: '#1f2a33' }) + G.T(cx + 10, 30, 'N柱 = ' + a(v.Nc) + ' kN（短期 / 終局）', { a: 'start', size: 10 });
+      s += G.L(bx, by, cx - 14, 130, { w: 2.2 }) + G.T(bx - 6, by - 6, 'ブレース Nb = ' + a(v.Nb) + ' kN', { a: 'end', size: 10 });
+      s += G.P('M' + (cx - 14 - 30) + ' 130A30 30 0 0 0 ' + (cx - 14 - 30 * Math.cos(th)) + ' ' + (130 - 30 * Math.sin(th)), { w: 0.8 }) + G.T(cx - 52, 124, 'θ = ' + v.th + '°', { a: 'end', size: 10 });
+      for (var i = 0; i < 5; i++) s += G.L(cx - 12, 150 + i * 22, cx - 20, 150 + i * 22, { w: 1.4 }) + G.L(cx + 12, 150 + i * 22, cx + 20, 150 + i * 22, { w: 1.4 });
+      s += G.dimV(cx + 56, 130, 260, 'L = ' + v.Lb + ' mm');
+      s += G.T(cx + 68, 150, 'SRC 柱（付着長さ L）', { a: 'start', size: 10.5 }) + G.T(cx + 68, 166, 'スタッド φ' + v.sd + ' × ' + v.sn + ' 本', { a: 'start', size: 10.5 }) + G.T(cx + 68, 182, '周長 ψ = ' + v.phi + ' mm', { a: 'start', size: 10.5 });
+      return [{ title: 'S柱 → SRC 柱の応力伝達（立面）', svg: G.svg(460, 276, s) }];
+    },
     inputs: [
       { h: '設計応力' },
       { key: 'Nc', label: '柱の軸力（圧縮）', sym: 'N柱', unit: 'kN', cols: CS, def: [252, 2394] },

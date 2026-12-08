@@ -10,6 +10,18 @@
   C.register({
     id: 's_panel', group: 'S', no: '4-17', title: '柱梁接合部パネル',
     ref: '鋼構造限界状態設計指針(2002) (3.95)式・(C6.16)式、S規準(14.12.1)',
+    figure: function (v) {
+      var G = CHART.fig, s = '', cx = 190;
+      var bl = v.bl === 'なし' ? null : v.b1, br = v.br === '左と同じ' ? v.b1 : v.br === '別断面' ? v.b2 : null;
+      var cu = v.cu === '下と同じ' ? v.c1 : v.cu === '別断面' ? v.c2 : null;
+      s += G.R(cx - 15, 130, 30, 40, { fill: '#e9edf1', w: 1.6 }) + G.T(cx, 154, 'P', { size: 12 });
+      s += G.R(cx - 15, 170, 30, 100) + G.T(cx + 22, 225, '下の柱 ' + (v.c1 || ''), { a: 'start', size: 10.5 });
+      if (cu) s += G.R(cx - 15, 30, 30, 100) + G.T(cx + 22, 80, '上の柱 ' + cu, { a: 'start', size: 10.5 });
+      if (bl) s += G.R(30, 130, cx - 45, 40) + G.T(105, 122, '左の梁 ' + bl, { size: 10.5 });
+      if (br) s += G.R(cx + 15, 130, cx - 45, 40) + G.T(275, 122, '右の梁 ' + br, { size: 10.5 });
+      s += G.T(cx, 290, 'P：パネル（接合部）　柱 ' + (v.ct || ''), { size: 10, c: '#5d6b77' });
+      return [{ title: '柱梁接合部のモデル（立面）', svg: G.svg(380, 300, s) }, G.steelSec(v.c1, '柱の断面')];
+    },
     inputs: [
       { h: '梁' },
       { key: 'bl', label: '左側の梁', type: 'sel', options: ['あり', 'なし'], def: 'あり' },

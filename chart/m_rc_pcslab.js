@@ -10,6 +10,30 @@
   C.register({
     id: 'rc_pcslab', group: 'RC', no: '3-23', title: 'PC床版の設計',
     ref: 'PC規準（2022）8条 表8.1・表8.2、縁応力度の重ね合わせ（自重時・架設時・トップコン打設時・設計時）',
+    figure: function (v, K) {
+      var G = CHART.fig, x1 = 40, x2 = 340, y = 60, s = '', L = +v.L > 0 ? +v.L : 0, a = +v.a >= 0 ? +v.a : 0, xa, k;
+      // 立面：スパン・自重時の支点位置
+      s += G.R(x1, y - 4, x2 - x1, 8, { fill: '#e9edf1' });
+      s += G.P('M' + x1 + ' ' + (y + 4) + 'L' + (x1 - 8) + ' ' + (y + 17) + 'H' + (x1 + 8) + 'Z', { fill: '#fff' }) + G.P('M' + x2 + ' ' + (y + 4) + 'L' + (x2 - 8) + ' ' + (y + 15) + 'H' + (x2 + 8) + 'Z', { fill: '#fff' }) + G.C(x2 - 4, y + 18, 2.5) + G.C(x2 + 4, y + 18, 2.5);
+      if (L > 0 && a > 0 && 2 * a < L) {
+        k = (x2 - x1) / L; xa = x1 + a * k;
+        s += G.L(xa, y - 14, xa, y - 5, { w: 0.8, dash: '2 2' }) + G.L(x2 - a * k, y - 14, x2 - a * k, y - 5, { w: 0.8, dash: '2 2' });
+        s += G.dimH(x1, xa, y - 20, 'a = ' + v.a + ' m') + G.T(xa, y - 42, '自重時の支点位置', { size: 10, c: '#5d6b77' });
+      }
+      s += G.dimH(x1, x2, y + 44, 'L = ' + v.L + ' m');
+      s += G.T((x1 + x2) / 2, y - 10, 'w = ' + v.w + ' kN/m2（仕上げ＋積載）', { size: 10.5 });
+      var f1 = { title: 'PC 床版（スパン）', svg: G.svg(400, y + 56, s) };
+      // 合成断面（1 枚の幅）
+      var Bm = (+v.B || 1.825) * 1000, H = +v.H || 400, tt = +v.tt || 0, kk = Math.min(220 / Bm, 110 / H), w = Bm * kk, h = H * kk, x0 = 60, y0 = 24, t = '';
+      var htt = Math.min(tt, H) * kk;
+      t += G.R(x0, y0, w, h, { fill: '#f4f1ea', w: 1.4 }) + G.R(x0, y0, w, htt, { fill: '#dfe6df' }) + G.L(x0, y0 + htt, x0 + w, y0 + htt, { w: 0.8, dash: '4 2' });
+      var np = Math.max(0, Math.min(20, Math.round(v.np || 0))), ys = y0 + h - (+v.hs || 0) * 10 * kk;
+      for (var i = 0; i < np; i++) t += G.C(x0 + w * (i + 0.5) / np, ys, 2.4, { fill: '#1f2a33', w: 0 });
+      t += G.T(x0 + w + 8, y0 + htt / 2 + 4, 'トップコン t=' + v.tt, { a: 'start', size: 10.5 }) + G.T(x0 + w + 8, ys + 4, 'PC 鋼材 ' + v.np + ' 本', { a: 'start', size: 10.5 });
+      t += G.T(x0 + w + 8, ys + 19, 'PC 板（下側）', { a: 'start', size: 10.5, c: '#5d6b77' });
+      t += G.dimH(x0, x0 + w, y0 + h + 24, 'B = ' + (+v.B * 1000) + ' mm') + G.dimV(x0 - 16, y0, y0 + h, 'H = ' + H);
+      return [f1, { title: '合成断面（1 枚）', svg: G.svg(x0 + w + 130, y0 + h + 34, t) }];
+    },
     inputs: [
       { h: '材料' },
       { key: 'Fc', label: 'PC 板のコンクリート', sym: 'Fc', unit: 'N/mm2', def: 50 },

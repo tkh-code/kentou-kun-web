@@ -118,6 +118,11 @@
       p('M20 22V37M28 22V37', 'stroke-width="2" stroke-dasharray="2 2.5"') + p('M20 27H16M20 32H16M28 27H32M28 32H32', SY + ' stroke-width="2"'),
     s_stiffen: r(6, 9, 36, 7, HALF) + r(6, 9, 36, 7, 'stroke-width="2"') + hsec(16, 32, 16, 40, 3.5, 3.5) +
       p('M6 20H42', SY + ' stroke-width="2" stroke-dasharray="3 3"'),
+    c_rail: p('M6 12H42', 'stroke-width="3.5"') + p('M10 12V40M24 12V40M38 12V40') + p('M5 40H43') + ar(16, 5, 16, 11, SY) + ar(30, 5, 30, 11, SY),
+    c_equip: r(12, 12, 24, 22, 'rx="2"') + p('M6 38H42') + p('M16 34V42M32 34V42', 'stroke-width="3"') + ar(4, 20, 11, 20, SY) + dot(24, 22, 2.6),
+    w_overhang: r(4, 18, 40, 6, F) + p('M26 24L22 31H30Z') + p('M6 24L3 31H9Z') + ar(40, 8, 40, 16, SY) + p('M26 31Q36 32 43 37', 'stroke-width="1.8" stroke-dasharray="2.5 2.5"'),
+    s_overhang: r(5, 18, 38, 5, F) + r(17, 23, 7, 14, 'stroke-width="2"') + p('M36 23V30', SY) + ar(36, 8, 36, 16, SY) + p('M5 30L10 26', 'stroke-width="2"') +
+      p('M24 30Q34 31 42 36', 'stroke-width="1.8" stroke-dasharray="2.5 2.5"'),
     s_stud: r(6, 10, 36, 20, 'stroke-width="1.8" stroke-dasharray="3 3"') + r(6, 30, 36, 5, F) + p('M24 35V42', 'stroke-width="3"') +
       p('M14 30V20M24 30V20M34 30V20', 'stroke-width="3"') + p('M11 19H17M21 19H27M31 19H37', 'stroke-width="3.2"'),
     s_windbeam: r(6, 18, 6, 6, F) + r(36, 18, 6, 6, F) + p('M12 21H36', 'stroke-width="4"') +

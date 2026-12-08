@@ -127,9 +127,76 @@
     K.check('開口上下の付加曲げ', Mh, Mha, 'kN·m', { key: 'rh', sym: 'M/Mah' });
   }
 
+  function figOpening(v) {
+  var G = C.fig, T = G.T, L = G.L, R = G.R, Cc = G.C, P = G.P, INK = '#1f2a33', MUTE = '#5d6b77', FILL = '#e9edf1';
+  var r = function (x) { return Math.round(x * 10) / 10; };
+  function arr(x1, y1, x2, y2, w) { var a = Math.atan2(y2 - y1, x2 - x1), h = 7; return L(x1, y1, x2, y2, { w: w || 1.6 }) + P('M' + r(x2 - h * Math.cos(a - 0.4)) + ' ' + r(y2 - h * Math.sin(a - 0.4)) + 'L' + r(x2) + ' ' + r(y2) + 'L' + r(x2 - h * Math.cos(a + 0.4)) + ' ' + r(y2 - h * Math.sin(a + 0.4)) + 'Z', { fill: INK, w: 0.6 }); }
+  function hatch(x1, y1, x2, y2, nx, ny) { var len = Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)) || 1, ux = (x2 - x1) / len, uy = (y2 - y1) / len, s = ''; for (var d = 0; d <= len; d += 7) { var px = x1 + ux * d, py = y1 + uy * d; s += L(px, py, px + nx * 7 + ux * 5, py + ny * 7 + uy * 5, { w: 0.8 }); } return s; }
+  function mom(cx, cy, rd, cw) { var a0 = -40 * Math.PI / 180, a1 = 220 * Math.PI / 180; if (!cw) { var t = a0; a0 = a1; a1 = t; } var x0 = cx + rd * Math.cos(a0), y0 = cy + rd * Math.sin(a0), x1 = cx + rd * Math.cos(a1), y1 = cy + rd * Math.sin(a1), ta = a1 + (cw ? 1 : -1) * Math.PI / 2, h = 6; return P('M' + r(x0) + ' ' + r(y0) + 'A' + rd + ' ' + rd + ' 0 1 ' + (cw ? 1 : 0) + ' ' + r(x1) + ' ' + r(y1), { w: 1.4 }) + P('M' + r(x1) + ' ' + r(y1) + 'L' + r(x1 - h * Math.cos(ta - 0.45)) + ' ' + r(y1 - h * Math.sin(ta - 0.45)) + 'L' + r(x1 - h * Math.cos(ta + 0.45)) + ' ' + r(y1 - h * Math.sin(ta + 0.45)) + 'Z', { fill: INK, w: 0.6 }); }
+  function pinS(x, y) { return P('M' + r(x) + ' ' + r(y) + 'L' + r(x - 8) + ' ' + r(y + 13) + 'H' + r(x + 8) + 'Z', { fill: '#fff' }) + L(x - 12, y + 13, x + 12, y + 13); }
+  function dia(n) { return C.rc.dia(n) || 0; }
+    var out = [], s = '', i;
+    if (v.kind === BEAM) {
+      var D = +v.D || 800, k = 150 / D, hd = D * k, X0 = 40, Y0 = 46, bw = 330, cx = X0 + bw / 2, cy = Y0 + hd / 2, hr = Math.max(8, v.H * k / 2);
+      s += R(X0, Y0, bw, hd, { fill: '#f4f1ea', w: 1.4 });
+      // 主筋・あばら筋
+      var dtp = v.dt * k;
+      s += L(X0 + 3, Y0 + dtp, X0 + bw - 3, Y0 + dtp, { w: 2.2 }) + L(X0 + 3, Y0 + hd - dtp, X0 + bw - 3, Y0 + hd - dtp, { w: 2.2 });
+      var sp = Math.max(8, v.sw * k);
+      for (var x = X0 + sp * 0.6; x < X0 + bw - 4; x += sp) { if (Math.abs(x - cx) < hr + 36) continue; s += L(x, Y0 + 5, x, Y0 + hd - 5, { w: 0.9 }); }
+      // 孔
+      if (v.shape === '円形孔') s += Cc(cx, cy, hr, { fill: '#fff', w: 1.4 }); else s += R(cx - hr, cy - hr, hr * 2, hr * 2, { fill: '#fff', w: 1.4 });
+      s += T(cx, cy + 4, (v.shape === '円形孔' ? 'φ' : '□') + v.H, { size: 10 });
+      // 縦補強筋（孔の両側）
+      var nvn = Math.max(0, Math.min(3, v.nv | 0));
+      for (i = 0; i < nvn; i++) { var dx = hr + 7 + i * 6; s += L(cx - dx, Y0 + 5, cx - dx, Y0 + hd - 5, { w: 1.8 }) + L(cx + dx, Y0 + 5, cx + dx, Y0 + hd - 5, { w: 1.8 }); }
+      // 斜め補強筋（孔の上下に X 形）
+      var an = (v.ang || 45) * Math.PI / 180, ln = hr * 1.6, dd = 7;
+      [-1, 1].forEach(function (sy) {
+        var yy = cy + sy * (hr + dd);
+        s += L(cx - ln * Math.cos(an), yy - ln * Math.sin(an), cx + ln * Math.cos(an), yy + ln * Math.sin(an), { w: 1.6 }) + L(cx - ln * Math.cos(an), yy + ln * Math.sin(an), cx + ln * Math.cos(an), yy - ln * Math.sin(an), { w: 1.6 });
+      });
+      // せん断力
+      s += arr(X0 + 10, Y0 - 24, X0 + 10, Y0 - 3, 1.6) + T(X0 + 16, Y0 - 12, 'QL ' + v.QL + ' / QS ' + v.QS + (v.QU ? ' / QU ' + v.QU : '') + ' kN', { a: 'start', size: 10.5 });
+      s += G.dimV(X0 - 14, Y0, Y0 + hd, 'D = ' + D) + G.dimV(X0 + bw + 14, cy - hr, cy + hr, 'H = ' + v.H);
+      var tx = X0, ty = Y0 + hd + 18;
+      s += T(tx, ty, '主筋（孔位置）' + v.nt + '-' + v.bt + '　あばら筋 ' + v.nw + '-' + v.bw + '@' + v.sw, { a: 'start', size: 10.5 });
+      s += T(tx, ty + 15, '斜め補強筋 ' + v.nd + ' 組×' + v.md + '-' + v.bd + '（θ = ' + v.ang + '°、孔の上下に X 形）', { a: 'start', size: 10.5 });
+      s += T(tx, ty + 30, '縦補強筋 ' + v.nv + ' 組×' + v.mv + '-' + v.bv + '（孔の両側）　M/(Qd) = ' + v.mqd, { a: 'start', size: 10.5 });
+      out.push({ title: '梁貫通孔の補強（梁の側面図、孔は梁せいの中央と仮定）', svg: G.svg(X0 + bw + 50, ty + 42, s) });
+      var cvr = Math.max(25, v.dt - dia(v.bw) - dia(v.bt) / 2);
+      out.push(G.rcSec({ b: v.b, D: v.D, top: 0, bot: v.nt, dia: v.bt, st: v.nw + '-' + v.bw + '@' + v.sw, cover: cvr, title: '梁の断面（孔位置：引張主筋 ' + v.nt + '-' + v.bt + '、dt = ' + v.dt + '）' }));
+    } else {
+      var l = +v.l || 7000, h = +v.h || 3000, k2 = Math.min(250 / l, 150 / h), w = l * k2, hh = h * k2, X1 = 56, Y1 = 36;
+      s += R(X1, Y1, w, hh, { fill: '#f4f1ea', w: 1.6 });
+      var ow = v.l0 * k2, oh = v.h0 * k2, ox = X1 + (w - ow) / 2, oy = Y1 + (hh - oh) / 2, rg = v.rng * k2;
+      s += R(Math.max(X1 + 1, ox - rg), Math.max(Y1 + 1, oy - rg), Math.min(w - 2, ow + 2 * rg), Math.min(hh - 2, oh + 2 * rg), { w: 0.8 }).replace('/>', ' stroke-dasharray="5 3"/>');
+      s += R(ox, oy, ow, oh, { fill: '#fff', w: 1.4 }) + T(ox + ow / 2, oy + oh / 2 + 4, '開口', { size: 10.5 });
+      // 補強筋：縦・横・斜め
+      var nv = Math.max(0, Math.min(4, v.wnv | 0)), nh = Math.max(0, Math.min(5, v.wnh | 0));
+      for (i = 0; i < nv; i++) { var dxv = 5 + i * 5; s += L(ox - dxv, oy - 10, ox - dxv, oy + oh + 10, { w: 1.6 }) + L(ox + ow + dxv, oy - 10, ox + ow + dxv, oy + oh + 10, { w: 1.6 }); }
+      for (i = 0; i < nh; i++) { var dyh = 5 + i * 5; s += L(ox - 10, oy - dyh, ox + ow + 10, oy - dyh, { w: 1.6 }) + L(ox - 10, oy + oh + dyh, ox + ow + 10, oy + oh + dyh, { w: 1.6 }); }
+      var ln2 = 20;
+      [[ox, oy, 1, 1], [ox + ow, oy, -1, 1], [ox, oy + oh, 1, -1], [ox + ow, oy + oh, -1, -1]].forEach(function (c) {
+        var ss = c[2] * -1, tt = c[3] * -1;
+        s += L(c[0] + ss * 3, c[1] + tt * 3, c[0] + ss * 3 + ss * ln2 * 0.7, c[1] + tt * 3 + tt * ln2 * 0.7, { w: 1.6 });
+      });
+      s += arr(X1 - 46, Y1 + 8, X1 - 3, Y1 + 8, 2) + T(X1 - 46, Y1 + 26, (v.case === '保有' ? 'QU = ' + v.wQU : 'QD = ' + v.QD) + ' kN', { a: 'start' });
+      s += L(X1 - 14, Y1 + hh, X1 + w + 14, Y1 + hh, { w: 2 }) + hatch(X1 - 14, Y1 + hh, X1 + w + 14, Y1 + hh, 0, 1);
+      s += G.dimH(X1, X1 + w, Y1 + hh + 32, 'l = ' + l + ' mm') + G.dimV(X1 + w + 20, Y1, Y1 + hh, 'h = ' + h);
+      s += G.dimH(ox, ox + ow, oy + oh / 2 + 22 > Y1 + hh - 6 ? oy - 14 : oy + oh / 2 + 22, 'l0 = ' + v.l0) + G.dimV(ox + ow + 14 > X1 + w ? ox + ow - 14 : ox + ow + 14, oy, oy + oh, 'h0 = ' + v.h0);
+      var tx2 = X1 - 36, ty2 = Y1 + hh + 54;
+      s += T(tx2, ty2, '壁 t = ' + v.t + '　縦筋 ' + v.wvb + '@' + v.wvs + '・横筋 ' + v.whb + '@' + v.whs + '（' + v.dbl + '）', { a: 'start', size: 10.5 });
+      s += T(tx2, ty2 + 15, '開口補強：縦 ' + v.wnv + '-' + v.wbv + '・横 ' + v.wnh + '-' + v.wbh + '・斜め ' + v.wnd + '-' + v.wbd + '（4 隅）、破線は開口周囲の範囲 ' + v.rng + ' mm', { a: 'start', size: 10.5 });
+      out.push({ title: '壁開口の補強（壁の立面、脚部固定・頂部に水平力）', svg: G.svg(X1 + w + 70 + 140, ty2 + 26, s) });
+    }
+    return out;
+  }
+
   C.register({
     id: 'rc_opening', group: 'RC', no: '3-20', title: '開口補強設計',
     ref: 'RC規準（2024）22条 解説（解22.1）〜（解22.3）梁貫通孔、19条（19.13）〜（19.15）壁開口',
+    figure: figOpening,
     inputs: [
       { key: 'kind', label: '検討', type: 'sel', def: BEAM, options: [BEAM, WALL] },
       { key: 'b', label: '梁幅', sym: 'b', unit: 'mm', def: 400, show: isB },

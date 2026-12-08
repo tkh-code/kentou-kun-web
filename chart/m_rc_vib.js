@@ -11,6 +11,12 @@
   C.register({
     id: 'rc_vib', group: 'RC', no: '3-25', title: '長方形スラブの振動数',
     ref: '等方性平板の 1 次固有振動数（四辺単純支持は厳密解、四辺固定は Warburton の近似式）',
+    figure: function (v, K) {
+      var G = CHART.fig, fix = v.bc === '四辺固定', lx = +v.lx || 4, ly = +v.ly || 6;
+      var r = G.slab({ lx: lx, ly: Math.max(ly, lx), t: v.t, edges: fix ? ['fix', 'fix', 'fix', 'fix'] : ['pin', 'pin', 'pin', 'pin'], title: '長方形スラブ（' + (v.bc || '') + '）' });
+      if (!fix) r.svg = r.svg.replace('太線：固定', '細線：単純支持');
+      return [r];
+    },
     inputs: [
       { key: 'bc', label: '支持条件', type: 'sel', def: '四辺単純支持', options: Object.keys(BC) },
       { key: 'lx', label: '短辺スパン', sym: 'lx', unit: 'm', def: 4.5 },

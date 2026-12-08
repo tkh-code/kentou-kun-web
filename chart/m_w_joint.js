@@ -17,6 +17,29 @@
   C.register({
     id: 'w_joint', group: '木造', no: '木-3', title: '木接合部の設計（ボルト・ドリフトピン・釘）',
     ref: '木質構造設計規準 2006 6章（降伏理論）',
+    figure: function (v) {
+      var G = CHART.fig, T = G.T, L = G.L, R = G.R, ok = function (x, d) { x = +x; return x > 0 ? x : d; };
+      var form = v.form || '';
+      var l1 = ok(v.l1, 50), l2 = ok(v.l2, 30), tp = ok(v.tp, 12), d = ok(v.d, 12);
+      var layers = [];
+      if (form === '鋼板挿入 二面せん断') layers = [['wood', l1, '主材 ' + l1], ['steel', tp, '鋼板 ' + tp], ['wood', l1, '主材 ' + l1]];
+      else if (form === '木材-木材 二面せん断') layers = [['wood', l2, '側材 ' + l2], ['wood', l1, '主材 ' + l1], ['wood', l2, '側材 ' + l2]];
+      else if (form === '木材-木材 一面せん断') layers = [['wood', l1, '主材 ' + l1], ['wood', l2, '側材 ' + l2]];
+      else layers = [['wood', l1, '主材 ' + l1], ['steel', tp, '鋼板 ' + tp]];
+      var tot = layers.reduce(function (a, b) { return a + b[1]; }, 0), k = Math.min(200 / tot, 2.5), x0 = 60, y0 = 58, hh = 100, s = '', x = x0;
+      layers.forEach(function (ly) {
+        var w = Math.max(5, ly[1] * k);
+        s += R(x, y0, w, hh, { fill: ly[0] === 'steel' ? '#b9c3cc' : '#e8d9c0', w: 1.2 }) + T(x + w / 2, y0 + hh + 14, ly[2], { size: 10 });
+        x += w;
+      });
+      var bw = Math.max(4, d * k), by = y0 + hh / 2;
+      s += R(x0 - 10, by - bw / 2, x - x0 + 20, bw, { fill: '#1f2a33' });
+      s += T(x + 16, by + 4, (v.kind || '接合具') + ' φ' + d, { a: 'start', size: 10.5 });
+      s += L(x0 - 40, y0 + 8, x0 + 10, y0 + 8, { w: 2 }) + T(x0 - 42, y0 + 4, 'Q', { a: 'end', size: 10.5 });
+      s += L(x - 10, y0 + hh - 20, x + 40, y0 + hh - 20, { w: 2 }) + T(x + 42, y0 + hh - 16, 'Q', { a: 'start', size: 10.5 });
+      s += T(150, 16, form + '（' + ok(v.n, 1) + ' 本、Q = ' + (v.Q != null ? v.Q : '') + ' kN）', { size: 10.5 });
+      return [{ title: '接合部の断面（ボルト軸方向）', svg: G.svg(Math.max(x + 100, 330), y0 + hh + 30, s) }];
+    },
     inputs: [{ h: '接合具' },
       { key: 'kind', label: '接合具', type: 'sel', options: ['ボルト', 'ドリフトピン', 'ラグスクリュー', '釘'], def: 'ボルト' },
       { key: 'd', label: '径（ラグスクリューは胴部径）', sym: 'd', unit: 'mm', def: 12 },

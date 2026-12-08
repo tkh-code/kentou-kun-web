@@ -23,6 +23,10 @@
   CHART.register({
     id: 's_beam', group: 'S', no: '4-5', title: '大梁の設計',
     ref: 'S規準 2005（5.3〜5.9・6.1・6.2）、技術基準解説書（幅厚比）、チャート8 マニュアル 4-5',
+    figure: function (v) {
+      var G = CHART.fig;
+      return [G.beam({ sup: 'cont', L: v.L, marks: POS, M: { vals: v.ML, label: '長期の曲げモーメント ML（kN·m）' }, title: '梁のモデル（両端：柱）' }), G.steelSec(v.sec[0], '端部の断面'), v.sec[1] !== v.sec[0] ? G.steelSec(v.sec[1], '中央の断面') : null];
+    },
     inputs: [
       { h: '基本' },
       { key: 'L', label: '梁の節点間距離', sym: 'L', unit: 'm', def: 7.2 },

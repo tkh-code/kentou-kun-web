@@ -10,6 +10,18 @@
   C.register({
     id: 's_ratio', group: 'S', no: '4-16', title: '柱梁耐力比',
     ref: '冷間成形角形鋼管設計・施工マニュアル(2008) (2.2.1)式',
+    figure: function (v) {
+      var G = CHART.fig, s = '', cx = 190;
+      var b2 = v.b2on === '梁1と同断面' ? v.b1 : v.b2on === '別断面' ? v.b2 : null;
+      var c2 = v.c2on === '柱1と同断面' ? v.c1 : v.c2on === '別断面' ? v.c2 : null;
+      s += G.R(cx - 15, 130, 30, 40, { fill: '#e9edf1', w: 1.6 });
+      s += G.R(cx - 15, 170, 30, 100) + G.T(cx + 22, 215, '柱1 ' + (v.c1 || ''), { a: 'start', size: 10.5 }) + G.T(cx + 22, 231, 'N = ' + (Math.abs((+v.NL1 || 0) + (+v.NE1 || 0))) + ' kN', { a: 'start', size: 10 });
+      if (c2) s += G.R(cx - 15, 30, 30, 100) + G.T(cx + 22, 70, '柱2 ' + c2, { a: 'start', size: 10.5 }) + G.T(cx + 22, 86, 'N = ' + (Math.abs((+v.NL2 || 0) + (+v.NE2 || 0))) + ' kN', { a: 'start', size: 10 });
+      s += G.R(30, 130, cx - 45, 40) + G.T(105, 122, '梁1 ' + (v.b1 || ''), { size: 10.5 });
+      if (b2) s += G.R(cx + 15, 130, cx - 45, 40) + G.T(275, 122, '梁2 ' + b2, { size: 10.5 });
+      s += G.T(cx, 290, 'ΣMpc / ΣMpb ≧ ' + (v.lim || 1.5), { size: 11 });
+      return [{ title: '柱梁耐力比のモデル（立面）', svg: G.svg(380, 302, s) }, G.steelSec(v.c1, '柱1の断面')];
+    },
     inputs: [
       { h: '梁（H形鋼）' },
       { key: 'b1', label: '梁1', type: 'sec', kinds: ['H'], def: 'H-400x200x8x13' },

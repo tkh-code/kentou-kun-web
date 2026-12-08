@@ -29,9 +29,61 @@
     return q / (2 * Math.PI) * (m * n / Math.sqrt(m2 + n2 + 1) * (m2 + n2 + 2) / ((m2 + 1) * (n2 + 1)) + Math.asin(m * n / Math.sqrt((m2 + 1) * (n2 + 1))));
   }
 
+/*FZ-BEGIN*/
+  function fzArr(x1, y1, x2, y2) {
+    var G = CHART.fig, a = Math.atan2(y2 - y1, x2 - x1), s = 7, co = Math.cos, si = Math.sin;
+    return G.L(x1, y1, x2, y2, { w: 1.4 }) + G.P('M' + x2 + ' ' + y2 + 'L' + (x2 - s * co(a - 0.4)) + ' ' + (y2 - s * si(a - 0.4)) + 'L' + (x2 - s * co(a + 0.4)) + ' ' + (y2 - s * si(a + 0.4)) + 'Z', { fill: '#1f2a33', w: 0.6 });
+  }
+  function fzRows(s) { return String(s == null ? '' : s).split(/[;；\n]/).map(function (t) { return t.trim(); }).filter(Boolean).map(function (t) { return t.split(/[,，、\s]+/).filter(function (x) { return x !== ''; }); }); }
+  function fzGround(x1, x2, y) { var G = CHART.fig, s = G.L(x1, y, x2, y, { w: 1.6 }); for (var x = x1 + 5; x < x2; x += 7) s += G.L(x, y, x - 5, y + 7, { w: 0.6 }); return s; }
+  function fzAdd(fig, extra) { return { title: fig.title, svg: fig.svg.replace(/<\/svg>$/, extra + '</svg>') }; }
+  function fzMom(x, y, r) { var G = CHART.fig; return G.P('M' + (x + r) + ' ' + y + 'A ' + r + ' ' + r + ' 0 1 1 ' + x + ' ' + (y - r), { w: 1.3 }) + G.P('M' + (x + 6) + ' ' + (y - r) + 'L' + (x - 1) + ' ' + (y - r - 4) + 'L' + (x - 1) + ' ' + (y - r + 4) + 'Z', { fill: '#1f2a33', w: 0.5 }); }
+  function fzFig(v) {
+    var f = fzProfile(v, 'consol'), G = CHART.fig, T = G.T, L = G.L, R = G.R, B = +v.B, Lg = +v.L, s = '';
+    var k = Math.min(220 / Lg, 130 / B), w = Lg * k, h = B * k, x0 = 56, y0 = 26;
+    s += R(x0, y0, w, h, { fill: '#f4f1ea', w: 1.4 }) + R(x0, y0, w / 2, h / 2, { fill: '#dfe6ec', w: 0.8 });
+    s += L(x0 + w / 2, y0, x0 + w / 2, y0 + h, { dash: '5 3', w: 0.8 }) + L(x0, y0 + h / 2, x0 + w, y0 + h / 2, { dash: '5 3', w: 0.8 });
+    s += G.C(x0 + w / 2, y0 + h / 2, 4, { fill: '#1f2a33' }) + T(x0 + w / 2 + 8, y0 + h / 2 + 14, '中央', { a: 'start', size: 10 });
+    s += G.C(x0, y0, 4, { fill: '#1f2a33' }) + T(x0 + 8, y0 + 14, '隅角部', { a: 'start', size: 10 });
+    s += T(x0 + w * 0.75, y0 + h * 0.25 + 4, 'q = ' + v.q + ' kN/m2' + (v.qf > 0 ? ' + q′ ' + v.qf : ''), { size: 10.5 });
+    s += G.dimH(x0, x0 + w, y0 + h + 22, 'L = ' + Lg + ' m') + G.dimV(x0 - 14, y0, y0 + h, 'B = ' + B + ' m');
+    s += T(x0, y0 + h + 46, '網掛け：B/2 × L/2 の隅角部（中央の増加応力はこの 4 倍）', { a: 'start', size: 10, c: '#5d6b77' });
+    return [f, { title: '基礎を包む長方形（平面）と増加応力の点', svg: G.svg(Math.max(330, x0 + w + 40), y0 + h + 56, s) }];
+  }
+  function fzProfile(v, mode) {
+    var G = CHART.fig, T = G.T, L = G.L, R = G.R, MU = '#5d6b77', sw = mode === 'consol';
+    var rows = fzRows(v.data).map(function (a) { return { z: +a[0], W: +a[1], N: +a[2] }; }).filter(function (r) { return isFinite(r.z + r.W + r.N); });
+    if (!rows.length) return null;
+    rows.forEach(function (r, i) { r.z0 = i ? rows[i - 1].z : Math.max(0, r.z - 0.25); });
+    var zmax = rows[rows.length - 1].z, k = Math.min(30, 230 / zmax), y0 = 74, Df = +v.Df || 0, s = '', i;
+    var nmax = Math.max(1, Math.max.apply(null, rows.map(function (r) { return r.N; })));
+    var xa = 128, wa = 80, xb = 216, wb = 76, qv = sw ? v.q : v.sig;
+    function cnt(r) { return sw && r.z0 >= Df - 1e-9 && (v.lay === 'all' || (v.lay === 'w075' && r.W <= 0.75 + 1e-9) || (v.lay === 'sink' && r.N === 0)); }
+    rows.forEach(function (r) {
+      var yy = y0 + r.z0 * k, hh = (r.z - r.z0) * k, fl = cnt(r) ? '#9fb0c0' : '#eef1f4';
+      s += R(xa, yy, r.W * wa, hh, { fill: fl, w: 0.5 }) + R(xb, yy, r.N / nmax * wb, hh, { fill: fl, w: 0.5 });
+    });
+    var yb = y0 + zmax * k;
+    s += L(xa, y0, xa, yb) + L(xb, y0, xb, yb) + L(xa + wa, y0, xa + wa, yb, { w: 0.5, dash: '3 3', c: MU });
+    s += T(xa, y0 - 26, 'Wsw (kN)', { a: 'start', size: 10.5 }) + T(xa, y0 - 14, '0', { size: 9, c: MU }) + T(xa + wa, y0 - 14, '1', { size: 9, c: MU });
+    s += T(xb, y0 - 26, 'Nsw (回/m)', { a: 'start', size: 10.5 }) + T(xb, y0 - 14, '0', { size: 9, c: MU }) + T(xb + wb, y0 - 14, String(nmax), { size: 9, c: MU });
+    s += T(xa - 7, y0 - 14, '深さ m', { a: 'end', size: 9.5, c: MU });
+    for (i = 1; i <= Math.floor(zmax); i++) s += L(xa - 4, y0 + i * k, xa, y0 + i * k, { w: 0.8 }) + T(xa - 7, y0 + i * k + 3.5, String(i), { a: 'end', size: 9.5 });
+    s += R(10, y0 - 16, 60, 16 + Df * k, { fill: '#e9edf1', w: 1.4 }) + T(40, y0 - 4, '基礎', { size: 10 });
+    if (qv > 0) { for (i = 0; i < 3; i++) s += fzArr(22 + i * 18, y0 - 52, 22 + i * 18, y0 - 18); s += T(10, y0 - 58, (sw ? 'q = ' : 'σ = ') + qv + ' kN/m2', { a: 'start', size: 10.5 }); }
+    s += L(10, y0, 320, y0, { w: 0.8, dash: '6 3' }) + T(76, y0 - 3, 'GL（孔口）', { a: 'start', size: 9.5, c: MU });
+    s += L(10, y0 + Df * k, 320, y0 + Df * k, { w: 0.8, dash: '2 2' }) + T(10, y0 + Df * k + 12, 'Df = ' + Df + ' m', { a: 'start', size: 10 });
+    if (!sw) s += G.dimV(314, y0 + Df * k, y0 + (Df + 2) * k, '平均範囲 2 m') + L(xa - 4, y0 + (Df + 2) * k, 310, y0 + (Df + 2) * k, { w: 0.6, dash: '4 3', c: MU });
+    s += T(10, yb + 18, sw ? '濃い灰：沈下を見込む層（基礎底より下）' : 'Nsw = 0 は自沈（棒なし）。基礎底から 2 m の平均で許容応力度', { a: 'start', size: 10, c: MU });
+    return { title: sw ? '貫入試験の結果と沈下を見込む層' : '貫入試験の結果と基礎底', svg: G.svg(330, yb + 28, s) };
+  }
+
+
+/*FZ-END*/
   C.register({
     id: 'f_consol', group: '基礎', no: '基-6', title: 'SWS による圧密沈下',
     ref: '小規模建築物基礎設計指針（2008）3.3（3.3.5）・5.5',
+    figure: fzFig, /*FZ*/
     inputs: [
       { h: '試験結果' },
       { key: 'data', label: '深度 m, Wsw kN, Nsw 回/m', type: 'text', def: DEF, note: '1 件ずつ ; で区切る（孔口からの深度）' },

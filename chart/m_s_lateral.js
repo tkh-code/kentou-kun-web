@@ -25,6 +25,30 @@
   C.register({
     id: 's_lateral', group: 'S', no: '4-12', title: '保有耐力横補剛',
     ref: '技術基準解説書 付録1-2.4(4)（付1.2-18・付1.2-19）、S規準(2005)、ビルディングレター2010.8（横補剛材の強度・剛性）',
+    figure: function (v) {
+      var G = CHART.fig, W = 380, x1 = 40, x2 = 340, y = 54, L = +v.L || 8, Lj = +v.Lj || 0, s = '', pos = [], acc = 0;
+      function X(m) { return x1 + (x2 - x1) * m / L; }
+      s += G.R(x1, y - 4, x2 - x1, 8, { fill: '#e9edf1' }) + G.P('M' + x1 + ' ' + (y + 4) + 'l-7 12h14Z', { fill: '#fff' }) + G.P('M' + x2 + ' ' + (y + 4) + 'l-7 12h14Z', { fill: '#fff' });
+      if (Lj > 0 && Lj < L / 2) [Lj, L - Lj].forEach(function (m) { s += G.L(X(m), y - 9, X(m), y + 9, { w: 2 }) + G.T(X(m), y - 13, '継手', { size: 9.5 }); });
+      var nb = Math.round(+v.nb) || 0;
+      if (/①/.test(v.method || '') && nb > 0) { for (var i = 1; i <= nb; i++) pos.push(L * i / (nb + 1)); }
+      else if (/②/.test(v.method || '') && nb > 0) {
+        String(v.lbs || '').split(/[,、 ]+/).forEach(function (t) { if (t !== '' && !isNaN(+t) && +t > 0) { acc += +t; if (acc < L / 2 + 1e-6) pos.push(acc); } });
+        var mir = pos.map(function (m) { return L - m; }).reverse();
+        pos = v.hinge === '左端' ? pos : v.hinge === '右端' ? mir : pos.concat(mir);
+      }
+      pos.forEach(function (m) { s += G.L(X(m), y + 4, X(m), y + 30, { w: 1 }) + G.P('M' + (X(m) - 4) + ' ' + (y + 40) + 'L' + X(m) + ' ' + (y + 30) + 'L' + (X(m) + 4) + ' ' + (y + 40) + 'Z', { fill: '#1f2a33' }); });
+      s += G.T((x1 + x2) / 2, y + 58, pos.length ? '横補剛 ' + pos.length + ' 本（▲）' : '横補剛の数・位置：自動計算', { size: 10, c: '#5d6b77' });
+      if (/②/.test(v.method || '') && v.hinge !== 'なし') {
+        if (v.hinge !== '右端') s += G.C(x1 + 6, y, 5, { fill: '#fff' });
+        if (v.hinge !== '左端') s += G.C(x2 - 6, y, 5, { fill: '#fff' });
+        s += G.T((x1 + x2) / 2, y - 22, '○：塑性ヒンジ位置', { size: 10, c: '#5d6b77' });
+      }
+      s += G.dimH(x1, x2, y + 86, 'L = ' + L + ' m');
+      var out = [{ title: '大梁と横補剛の配置（' + (v.method || '') + '）', svg: G.svg(W, y + 98, s) }, G.steelSec(v.secE, '大梁の断面（端部）')];
+      if (v.bchk === 'する') out.push(G.bolts({ rows: +v.ny || 2, cols: +v.nx || 2, label: (v.bolt || '') + ' M' + v.bd, title: '横補剛材のボルト（px = ' + v.px + '、py = ' + v.py + ' mm）' }));
+      return out;
+    },
     inputs: [
       { h: '大梁' },
       { key: 'L', label: 'スパン', sym: 'L', unit: 'm', def: 8.0 },

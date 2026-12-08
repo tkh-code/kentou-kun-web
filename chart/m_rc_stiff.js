@@ -11,6 +11,33 @@
   C.register({
     id: 'rc_stiff', group: 'RC', no: '3-24', title: '雑壁による剛度増大率',
     ref: '技術基準解説書（2020）付録1-2 等価長方形断面、構造スリット設計指針（JSCA）',
+    figure: function (v, K) {
+      var G = CHART.fig, s = '', x0 = 50, y0 = 30, i;
+      if (isZ(v)) {
+        var B = +v.B || 0, D = +v.D || 0, L1 = v.L1 > 0 ? +v.L1 : 0, L2 = v.L2 > 0 ? +v.L2 : 0, t1 = L1 ? +v.t1 || 0 : 0, t2 = L2 ? +v.t2 || 0 : 0;
+        var tot = D + L1 + L2, mx = Math.max(B, t1, t2);
+        if (!(tot > 0 && mx > 0)) return [{ title: '平面', svg: G.svg(200, 40, G.T(100, 24, '寸法を入力')) }];
+        var k = Math.min(260 / tot, 130 / mx), xc = x0 + L1 * k, yc = y0 + (mx * k) / 2;
+        s += G.R(xc, yc - B * k / 2, D * k, B * k, { fill: '#e9edf1', w: 1.4 });
+        if (L1 > 0) s += G.R(x0, yc - t1 * k / 2, L1 * k, t1 * k, { fill: '#f4f1ea' }) + G.dimH(x0, xc, yc + mx * k / 2 + 20, 'L1 ' + L1) + G.T(x0 + L1 * k / 2, yc - t1 * k / 2 - 6, 't1 ' + t1, { size: 10 });
+        if (L2 > 0) s += G.R(xc + D * k, yc - t2 * k / 2, L2 * k, t2 * k, { fill: '#f4f1ea' }) + G.dimH(xc + D * k, xc + (D + L2) * k, yc + mx * k / 2 + 20, 'L2 ' + L2) + G.T(xc + (D + L2 / 2) * k, yc - t2 * k / 2 - 6, 't2 ' + t2, { size: 10 });
+        s += G.T(xc + D * k / 2, yc - B * k / 2 - 6, (v.mem || '柱') + ' ' + B + '×' + D, { size: 10.5 });
+        s += G.L(xc, yc + mx * k / 2 + 40, xc + D * k, yc + mx * k / 2 + 40, { w: 0.8 }) + G.L(xc, yc + mx * k / 2 + 36, xc, yc + mx * k / 2 + 44, { w: 0.8 }) + G.L(xc + D * k, yc + mx * k / 2 + 36, xc + D * k, yc + mx * k / 2 + 44, { w: 0.8 }) + G.T(xc + D * k / 2, yc + mx * k / 2 + 55, 'D = ' + D, { size: 10.5 });
+        return [{ title: (v.mem || '柱') + 'と壁（平面）', svg: G.svg(x0 + tot * k + 40, y0 + mx * k + 70, s) }];
+      }
+      var b = +v.b || 0, Dm = +v.Db || 0, l = +v.l0 || 0, hw = +v.hwS || 0, t = +v.t || 0;
+      if (!(l > 0 && Dm > 0 && hw > 0)) return [{ title: '立面', svg: G.svg(200, 40, G.T(100, 24, '寸法を入力')) }];
+      var ks = Math.min(280 / l, 150 / (Dm + hw)), w = l * ks, hb = Dm * ks, hh = hw * ks;
+      s += G.R(x0, y0, w, hb, { fill: '#e9edf1', w: 1.4 }) + G.R(x0, y0 + hb, w, hh, { fill: '#f4f1ea', w: 1.4 });
+      s += G.T(x0 + w / 2, y0 + hb / 2 + 4, '梁 b×D = ' + b + '×' + Dm, { size: 10.5 });
+      if (v.op === 'あり' && v.lw > 0 && v.lw < l) {
+        var ow = (l - v.lw) * ks;
+        s += G.R(x0 + (w - ow) / 2, y0 + hb + 12, ow, hh - 12, { fill: '#fff' }) + G.T(x0 + w / 2, y0 + hb + hh / 2 + 6, '開口', { size: 10 });
+        s += G.T(x0 + w / 2, y0 + hb + hh + 34, 'lw = ' + v.lw + '（開口を除く）  Σl0.25w = ' + v.lq, { size: 10, c: '#5d6b77' });
+      } else s += G.T(x0 + w / 2, y0 + hb + hh / 2 + 4, '壁 t = ' + t, { size: 10.5 });
+      s += G.dimH(x0, x0 + w, y0 + hb + hh + 20, "l' = " + l) + G.dimV(x0 + w + 16, y0 + hb, y0 + hb + hh, 'hw ' + hw);
+      return [{ title: 'スリット付き壁と梁（立面）', svg: G.svg(x0 + w + 50, y0 + hb + hh + 44, s) }];
+    },
     inputs: [
       { key: 'kind', label: '検討', type: 'sel', def: ZK, options: [ZK, SL] },
       { key: 'mem', label: '部材', type: 'sel', def: '柱', options: ['柱', '梁'], show: isZ },

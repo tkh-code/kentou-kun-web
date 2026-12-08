@@ -12,6 +12,10 @@
   CHART.register({
     id: 's_post', group: 'S', no: '4-2', title: '間柱の設計',
     ref: 'S規準 2005（5.3〜5.9・6.1・6.2・表5.2）、チャート8 マニュアル 4-2',
+    figure: function (v) {
+      var G = CHART.fig, dir = v.direct === 'する';
+      return [G.beam({ sup: 'simple', L: v.L, w: !dir && +v.w ? 'w = ' + v.w + ' kN/m' : null, P: !dir && +v.P ? 'P = ' + v.P + ' kN' : null, title: '間柱のモデル（両端ピン、' + (v.dir || '') + '）　N = ' + (v.N || 0) + ' kN' }), G.steelSec(v.sec, '断面（' + (v.dir || '') + 'に荷重）')];
+    },
     inputs: [
       { h: '基本' },
       { key: 'L', label: '部材の節点間長さ', sym: 'L', unit: 'm', def: 4.15 },

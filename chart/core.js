@@ -210,6 +210,8 @@
       K.error = e.stop ? e.message : ('計算中にエラー: ' + e.message);
       if (!e.stop && window.console) console.error(e);
     }
+    K.figs = [];
+    if (m.figure && CHART.fig) { try { K.figs = (m.figure(v, K) || []).filter(Boolean); } catch (e2) { if (window.console) console.error(e2); } }
     return K;
   };
 
@@ -226,7 +228,7 @@
         cols = p.cols;
         h += '<tr class="ch-colh"><td></td>' + cols.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '<td colspan="' + (nc - cols.length + 1) + '"></td></tr>';
       } else if (!p.cols) cols = null;
-      var lab = esc(p.label) + (p.sym ? ' <i>' + esc(p.sym) + '</i>' : '');
+      var lab = esc(p.label) + (p.sym ? ' <i>' + esc(p.sym) + '</i>' : '') + (CHART.inputTip ? CHART.inputTip(m, p) : '');
       h += '<tr' + (p.note ? ' title="' + esc(p.note) + '"' : '') + '><td class="ch-lab">' + lab + '</td>';
       var vals = p.cols ? v[p.key] : [v[p.key]];
       var span = p.cols ? 1 : nc;
@@ -306,10 +308,20 @@
       var o = K.outs[k]; return '<div><span>' + esc(o.label) + '</span><b>' + esc(CHART.fmt(o.value)) + '<small>' + esc(o.unit) + '</small></b></div>';
     }).join('') + '</div>';
   }
+  function figRow(K) {
+    if (!K.figs || !K.figs.length) return '';
+    return '<div class="ch-figrow">' + K.figs.map(function (f) { return '<figure><figcaption>' + esc(f.title || '') + '</figcaption>' + f.svg + '</figure>'; }).join('') + '</div>';
+  }
+  function whatList(K) { return CHART.fig ? CHART.fig.flow(K).filter(function (x) { return x.n > 0; }) : []; }
+  function whatHtml(K) {
+    var w = whatList(K); if (!w.length) return '';
+    return '<div class="ch-what"><span>確かめていること</span>' + w.map(function (x) { return '<i class="' + (x.ng ? 'ng' : 'ok') + '">' + esc(x.t) + '</i>'; }).join('') + '</div>';
+  }
   function cardsHtml(K) {
     if (K.error) return '<div class="ch-box"><h3>判定結果</h3><div class="ch-err">計算できません：' + esc(K.error) + '</div></div>';
     var warns = K.warns.length ? '<div class="ch-warns">' + K.warns.map(function (w) { return '⚠ ' + esc(w); }).join('<br>') + '</div>' : '';
     var figs = K.rows.filter(function (r) { return r.t === 'g'; }).map(function (r) { return '<div class="ch-fig2">' + r.svg + '</div>'; }).join('');
+    var mfig = figRow(K), what = whatHtml(K);
     var h = '';
     if (K.checks.length) {
       var ng = K.checks.filter(function (c) { return !c.ok; }), w = worstOf(K), wc = null;
@@ -317,9 +329,13 @@
       var msg = ng.length ? '<b class="ng">' + esc(ng[0].label) + '</b>' + (ng.length > 1 ? ' ほか ' + (ng.length - 1) + ' 項目' : '') + ' が検定を満たしません。'
         : 'すべての検定を満たします。';
       if (wc) msg += '<br>最大検定比は「' + esc(wc.label) + '」の <b>' + w.r.toFixed(2) + '</b> です。';
-      h += '<div class="ch-box"><h3>判定結果</h3><div class="ch-verdict"><div class="ch-stamp ' + (ng.length ? 'ng' : 'ok') + '">' + (ng.length ? 'NG' : 'OK') + '<span>総合判定</span></div><p>' + msg + '</p></div>' + warns + '</div>';
+      h += '<div class="ch-box"><h3>判定結果</h3><div class="ch-verdict"><div class="ch-stamp ' + (ng.length ? 'ng' : 'ok') + '">' + (ng.length ? 'NG' : 'OK') + '<span>総合判定</span></div><p>' + msg + '</p></div>' + (CHART.ngHints ? CHART.ngHints(CUR.m, K) : '') + what + warns + '</div>';
+      if (mfig) h += '<div class="ch-box ch-figbox"><h3>部材と検討の内容</h3>' + mfig + '</div>';
       h += '<div class="ch-box"><h3>検定<span>検定比 = 設計値 / 許容値　≦ 1.00 で OK</span></h3>' + chkTable(K) + '</div>';
-    } else h += '<div class="ch-box"><h3>結果</h3>' + (outTiles(K) || '<p class="ch-mute">結果は計算過程を見てください。</p>') + warns + '</div>';
+    } else {
+      if (mfig) h += '<div class="ch-box ch-figbox"><h3>部材と検討の内容</h3>' + mfig + '</div>';
+      h += '<div class="ch-box"><h3>結果</h3>' + (outTiles(K) || '<p class="ch-mute">結果は計算過程を見てください。</p>') + what + warns + '</div>';
+    }
     if (figs) h += '<div class="ch-box"><h3>図</h3>' + figs + '</div>';
     if (K.checks.length) { var t = outTiles(K); if (t) h += '<div class="ch-box"><h3>算定値</h3>' + t + '</div>'; }
     h += '<details class="ch-box ch-proc"><summary>計算過程（式と代入値）</summary>' + rowsHtml(K) + '</details>';
@@ -336,9 +352,9 @@
     box.innerHTML =
       '<header class="ch-bar">' + CHART.icon(m, 46) + '<div class="ch-bartext"><div class="crumb">' + esc(CHART.GROUP_NAME[m.group] || m.group) + (m.no ? ' ／ ' + esc(m.no) : '') + '</div><h1>' + esc(m.title) + '</h1>' +
       '<div class="ch-ref">' + esc(m.ref || '') + '</div></div>' +
-      '<div class="tools"><button id="chReset">初期値に戻す</button><button id="chPrintAll">全件印刷</button><button id="chPrint" class="primary">印刷 / PDF</button></div></header>' +
+      '<div class="tools"><button id="chAbout" title="方法・適用範囲・未対応・よくある質問">？ この検討について</button><button id="chReset">初期値に戻す</button><button id="chPrintAll">全件印刷</button><button id="chPrint" class="primary">印刷 / PDF</button></div></header>' +
       '<div class="ch-recbar"><span class="lab">このデータ</span><select id="chRecSel"></select><span id="chRecPos" class="pos"></span>' +
-      '<button id="chRecPrev" title="前">◀</button><button id="chRecNext" title="次">▶</button><button id="chRecAdd">＋ 追加</button><button id="chRecDup">複製</button><button id="chRecDel">削除</button></div>' +
+      '<button id="chRecPrev" title="前">◀</button><button id="chRecNext" title="次">▶</button><button id="chRecAdd">＋ 追加</button><button id="chRecDup">複製</button><button id="chRecDel">削除</button><span class="ch-recsp"></span><button id="chExport" title="この検討の全データを JSON ファイルに保存">書き出し</button><label class="ch-import" title="書き出した JSON を読み込む"><input type="file" id="chImport" accept=".json,application/json" hidden>読み込み</label></div>' +
       '<div class="ch-body"><section class="ch-left"><div id="chIn"></div></section>' +
       '<section class="ch-right"><div id="chCards"></div><div id="chRecList" class="ch-box"></div>' +
       (links ? '<div class="ch-xl"><h2>エクセルと照合</h2>' +
@@ -352,6 +368,9 @@
     $('chReset').onclick = function () { CUR.v = defaults(m); CUR.recs.list[CUR.recs.i].v = CUR.v; persist(); $('chIn').innerHTML = inputHtml(m, CUR.v); recalc(); };
     $('chPrint').onclick = function () { doPrint(false); };
     $('chPrintAll').onclick = function () { doPrint(true); };
+    $('chAbout').onclick = function () { if (CHART.showAbout) CHART.showAbout(); };
+    $('chExport').onclick = exportRecs;
+    $('chImport').onchange = function () { var f = this.files && this.files[0]; this.value = ''; if (f) importRecs(f); };
     ['chMetaNo', 'chMetaTitle', 'chMetaName'].forEach(function (k) { $(k).addEventListener('input', function () { persist(); recalc(); }); });
     $('chRecSel').onchange = function () { goRec(+this.value); };
     $('chRecPrev').onclick = function () { goRec(CUR.recs.i - 1); };
@@ -370,6 +389,34 @@
     if (links) $('chXlRun').onclick = function () { compareExcel(m, $('chXlSel').value); };
     recalc();
   };
+  CHART.curModule = function () { return $('chartView') && !$('chartView').hidden && CUR.m ? CUR.m : null; };
+  CHART.curState = function () {
+    var K = CUR.K, w = K ? worstOf(K) : null;
+    return { v: CUR.v, summary: !K ? '' : K.error ? '計算できません：' + K.error : (w.n ? (w.ok ? 'OK' : 'NG') + (w.r != null ? '　最大検定比 ' + w.r.toFixed(3) + '（' + w.lab + '）' : '') : '判定なし') };
+  };
+  function exportRecs() {
+    persist();
+    var d = { app: 'kentou-kun', module: CUR.m.id, title: CUR.m.title, version: window.APP_VERSION ? window.APP_VERSION.v : null, saved: new Date().toISOString(), recs: CUR.recs };
+    var a = document.createElement('a'), mt = metaNow();
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 1)], { type: 'application/json' }));
+    a.download = CUR.m.title + (mt.name ? '_' + mt.name : '') + '_' + CUR.recs.list.length + '件.json';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  function importRecs(f) {
+    var rd = new FileReader();
+    rd.onload = function () {
+      var d; try { d = JSON.parse(rd.result); } catch (e) { window.alert('JSON として読めません：' + f.name); return; }
+      if (!d || d.app !== 'kentou-kun' || !d.recs || !d.recs.list) { window.alert('けんとうくんで書き出したファイルではありません：' + f.name); return; }
+      if (d.module !== CUR.m.id) { window.alert('別の検討（' + (d.title || d.module) + '）のファイルです。その検討を開いてから読み込んでください。'); return; }
+      var add = CUR.recs.list.length && window.confirm(d.recs.list.length + ' 件を読み込みます。\nOK＝今のデータの後ろに足す　キャンセル＝今のデータを置き換える');
+      var def = defaults(CUR.m);
+      var L = d.recs.list.map(function (r) { var v = {}; Object.keys(def).forEach(function (k) { v[k] = r.v && r.v[k] !== undefined ? r.v[k] : def[k]; }); return { v: v, meta: r.meta || {} }; });
+      if (add) { var n0 = CUR.recs.list.length; CUR.recs.list = CUR.recs.list.concat(L); goRec(n0); }
+      else { CUR.recs.list = L; goRec(0); }
+      persist();
+    };
+    rd.readAsText(f, 'utf-8');
+  }
   function metaNow() { return { no: $('chMetaNo').value, title: $('chMetaTitle').value, name: $('chMetaName').value }; }
   function showMeta() {
     var m = CUR.m, meta = CUR.recs.list[CUR.recs.i].meta || {};
@@ -709,6 +756,9 @@
       foot = '<div class="ps-foot">' + (w.r != null ? '最大検定比 ' + w.r.toFixed(2) + '（' + esc(w.lab) + '）　' : '') + '判定 ' + okSpan(w.ok) + '</div>';
     }
     var head = sub ? '<div class="ps-name">' + esc(sub) + '</div>' : '';
+    var wl = K.error ? [] : whatList(K);
+    if (wl.length && !opt.sideOnly) head += '<div class="ps-what">検討項目：' + wl.map(function (x) { return esc(x.t); }).join('、') + '</div>';
+    // 部材図は画面での確認用。PDF（印刷）には入れない
     if (opt.sideOnly) {
       var g2 = '';
       for (var i2 = 0; i2 < side.length; i2 += 2) g2 += '<tr>' + side[i2] + (side[i2 + 1] || '<td></td><td></td>') + '</tr>';
