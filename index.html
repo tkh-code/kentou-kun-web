@@ -12,7 +12,7 @@
   <aside id="side">
     <a class="brand" href="#/">
       <img class="brand-mark" src="logo.svg" alt="">
-      <span class="brand-text">けんとうくん<small>構造検討</small></span>
+      <span class="brand-text">けんとうくん<small>構造検討</small><small class="brand-ver" id="appVer"></small></span>
     </a>
     <div class="search"><input id="q" type="search" placeholder="検索（例：柱脚、小梁、大梁、壁量）" autocomplete="off"></div>
     <nav id="nav"></nav>
@@ -52,6 +52,7 @@
 <script src="lib/ssf.js"></script>
 <script src="data/catalog.js"></script>
 <script src="data/verify.js" onerror="window.VERIFY={}"></script>
+<script src="version.js" onerror="window.APP_VERSION=null"></script>
 <script src="engine.js"></script>
 <script src="chart/icons.js" onerror="0"></script>
 <script src="chart/core.js"></script>

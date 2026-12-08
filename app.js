@@ -817,5 +817,6 @@
   }
   window.addEventListener('hashchange', route);
   $('sideFoot').textContent = '';  // 取込日・件数は開発用なので出さない
+  var V = window.APP_VERSION; if (V) $('appVer').textContent = 'v' + V.v + '　' + V.at;
   route();
 })();
