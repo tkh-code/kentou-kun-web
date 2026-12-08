@@ -216,11 +216,11 @@
   var CUR = { m: null, v: null };
 
   function inputHtml(m, v) {
-    var h = '<table class="ch-in">';
+    var h = '<div class="ch-box"><table class="ch-in">';
     var cols = null, nc = 1;
     m.inputs.forEach(function (p) { if (p.cols) nc = Math.max(nc, p.cols.length); });
     m.inputs.forEach(function (p, i) {
-      if (p.h) { if (p.show && !p.show(typed(m, v))) return; h += '<tr class="ch-h"><th colspan="' + (nc + 2) + '">' + esc(p.h) + '</th></tr>'; return; }
+      if (p.h) { if (p.show && !p.show(typed(m, v))) return; cols = null; h += '</table></div><div class="ch-box"><h3>' + esc(p.h) + '</h3><table class="ch-in">'; return; }
       if (p.show && !p.show(typed(m, v))) return;
       if (p.cols && (!cols || cols.join() !== p.cols.join())) {
         cols = p.cols;
@@ -234,7 +234,7 @@
       if (p.cols && p.cols.length < nc) h += '<td colspan="' + (nc - p.cols.length) + '"></td>';
       h += '<td class="ch-unit">' + esc(p.unit || '') + '</td></tr>';
     });
-    return h + '</table>';
+    return (h + '</table></div>').replace(/<div class="ch-box"><table class="ch-in"><\/table><\/div>/g, '');
   }
   function ctl(p, x, j) {
     var name = ' data-k="' + p.key + '" data-j="' + (p.cols ? j : -1) + '"';
@@ -281,16 +281,48 @@
     });
     return h + '</table>';
   }
-  function cardsHtml(K) {
-    if (K.error) return '<div class="ch-err">計算できません：' + esc(K.error) + '</div>';
-    if (!K.checks.length) return '<div class="ch-total none"><b>判定なし</b><span>結果は計算書に表示</span></div>' + (K.warns.length ? '<div class="ch-warns">' + K.warns.map(function (w) { return '⚠ ' + esc(w); }).join('<br>') + '</div>' : '');
-    var ng = K.checks.filter(function (c) { return !c.ok; }).length;
-    var worst = K.checks.filter(function (c) { return c.ratio != null; }).reduce(function (a, c) { return Math.max(a, c.ratio / c.lim); }, 0);
-    var h = '<div class="ch-total ' + (ng ? 'ng' : 'ok') + '"><b>' + (ng ? 'NG ' + ng + ' 項目' : 'すべて OK') + '</b><span>最大検定比 ' + worst.toFixed(3) + '</span></div>';
-    h += '<div class="ch-cards">' + K.checks.map(function (c) {
-      return '<div class="ch-card ' + (c.ok ? 'ok' : 'ng') + '"><div>' + esc(c.label) + '</div><b>' + (c.ratio == null ? (c.ok ? 'OK' : 'NG') : c.ratio.toFixed(3)) + '</b></div>';
+  // 右側：判定結果のスタンプ＋一文、検定の表、図、算定値、計算過程（折りたたみ）
+  function secOfChecks(K) {
+    var cur = '', out = [];
+    K.rows.forEach(function (r) { if (r.t === 'h') cur = r.text; else if (r.t === 'c') out.push({ h: cur, c: r.c }); });
+    return out;
+  }
+  function chkTable(K) {
+    var h = '<table class="ch-res"><tr><th>項目</th><th>設計値</th><th>許容値</th><th>検定比</th><th>判定</th></tr>', last = null;
+    secOfChecks(K).forEach(function (x) {
+      var c = x.c;
+      if (x.h !== last) { last = x.h; if (x.h) h += '<tr class="sec"><td colspan="5">' + esc(x.h) + '</td></tr>'; }
+      h += '<tr' + (c.ok ? '' : ' class="ng"') + '><td class="lab">' + esc(c.label) + (c.sym ? '<small>' + esc(c.sym) + '</small>' : '') + '</td>' +
+        (c.ratio == null ? '<td colspan="3" class="txt">' + esc(c.text) + '</td>' :
+          '<td class="n">' + esc(CHART.fmt(c.demand)) + '</td><td class="n">' + esc(CHART.fmt(c.cap)) + (c.unit ? '<small>' + esc(c.unit) + '</small>' : '') + '</td><td class="n r">' + c.ratio.toFixed(3) + '</td>') +
+        '<td><span class="bdg ' + (c.ok ? 'ok' : 'ng') + '">' + (c.ok ? 'OK' : 'NG') + '</span></td></tr>';
+    });
+    return h + '</table>';
+  }
+  function outTiles(K) {
+    var ks = Object.keys(K.outs).filter(function (k) { return !/検定比$/.test(K.outs[k].label) && typeof K.outs[k].value === 'number'; });
+    if (!ks.length) return '';
+    return '<div class="ch-tiles">' + ks.slice(0, 12).map(function (k) {
+      var o = K.outs[k]; return '<div><span>' + esc(o.label) + '</span><b>' + esc(CHART.fmt(o.value)) + '<small>' + esc(o.unit) + '</small></b></div>';
     }).join('') + '</div>';
-    if (K.warns.length) h += '<div class="ch-warns">' + K.warns.map(function (w) { return '⚠ ' + esc(w); }).join('<br>') + '</div>';
+  }
+  function cardsHtml(K) {
+    if (K.error) return '<div class="ch-box"><h3>判定結果</h3><div class="ch-err">計算できません：' + esc(K.error) + '</div></div>';
+    var warns = K.warns.length ? '<div class="ch-warns">' + K.warns.map(function (w) { return '⚠ ' + esc(w); }).join('<br>') + '</div>' : '';
+    var figs = K.rows.filter(function (r) { return r.t === 'g'; }).map(function (r) { return '<div class="ch-fig2">' + r.svg + '</div>'; }).join('');
+    var h = '';
+    if (K.checks.length) {
+      var ng = K.checks.filter(function (c) { return !c.ok; }), w = worstOf(K), wc = null;
+      K.checks.forEach(function (c) { if (c.ratio != null && (!wc || c.ratio / c.lim > wc.ratio / wc.lim)) wc = c; });
+      var msg = ng.length ? '<b class="ng">' + esc(ng[0].label) + '</b>' + (ng.length > 1 ? ' ほか ' + (ng.length - 1) + ' 項目' : '') + ' が検定を満たしません。'
+        : 'すべての検定を満たします。';
+      if (wc) msg += '<br>最大検定比は「' + esc(wc.label) + '」の <b>' + w.r.toFixed(2) + '</b> です。';
+      h += '<div class="ch-box"><h3>判定結果</h3><div class="ch-verdict"><div class="ch-stamp ' + (ng.length ? 'ng' : 'ok') + '">' + (ng.length ? 'NG' : 'OK') + '<span>総合判定</span></div><p>' + msg + '</p></div>' + warns + '</div>';
+      h += '<div class="ch-box"><h3>検定<span>検定比 = 設計値 / 許容値　≦ 1.00 で OK</span></h3>' + chkTable(K) + '</div>';
+    } else h += '<div class="ch-box"><h3>結果</h3>' + (outTiles(K) || '<p class="ch-mute">結果は計算過程を見てください。</p>') + warns + '</div>';
+    if (figs) h += '<div class="ch-box"><h3>図</h3>' + figs + '</div>';
+    if (K.checks.length) { var t = outTiles(K); if (t) h += '<div class="ch-box"><h3>算定値</h3>' + t + '</div>'; }
+    h += '<details class="ch-box ch-proc"><summary>計算過程（式と代入値）</summary>' + rowsHtml(K) + '</details>';
     return h;
   }
 
@@ -307,12 +339,12 @@
       '<div class="tools"><button id="chReset">初期値に戻す</button><button id="chPrintAll">全件印刷</button><button id="chPrint" class="primary">印刷 / PDF</button></div></header>' +
       '<div class="ch-recbar"><span class="lab">このデータ</span><select id="chRecSel"></select><span id="chRecPos" class="pos"></span>' +
       '<button id="chRecPrev" title="前">◀</button><button id="chRecNext" title="次">▶</button><button id="chRecAdd">＋ 追加</button><button id="chRecDup">複製</button><button id="chRecDel">削除</button></div>' +
-      '<div class="ch-body"><section class="ch-left"><h2>入力</h2><div id="chIn"></div></section>' +
-      '<section class="ch-right"><h2>判定</h2><div id="chCards"></div><div id="chRecList"></div>' +
+      '<div class="ch-body"><section class="ch-left"><div id="chIn"></div></section>' +
+      '<section class="ch-right"><div id="chCards"></div><div id="chRecList" class="ch-box"></div>' +
       (links ? '<div class="ch-xl"><h2>エクセルと照合</h2>' +
         '<select id="chXlSel">' + links + '</select> <button id="chXlRun">照合する</button><div id="chXlOut"></div></div>' : '') +
       '</section></div>' +
-      '<section class="ch-sheet"><div class="ch-sheethead"><h2>計算書</h2><label>章番号 <input id="chMetaNo" size="6"></label><label>表題 <input id="chMetaTitle" size="16"></label><label>検討箇所 <input id="chMetaName" size="18" placeholder="例：2FL G1"></label>' +
+      '<section class="ch-sheet"><div class="ch-sheethead"><h2>計算書</h2><label>章番号 <input id="chMetaNo" size="6"></label><label>表題 <input id="chMetaTitle" size="16"></label><label>検討箇所 <input id="chMetaName" size="18" placeholder="例：2FL G1"></label><label>出力 <select id="chMode"><option value="short">簡潔（結果の表）</option><option value="full">詳細（計算式あり）</option></select></label>' +
       '</div><div id="chCalc"></div></section>';
     $('chIn').innerHTML = inputHtml(m, CUR.v);
     $('chIn').addEventListener('change', onInput);
@@ -333,6 +365,7 @@
       L.splice(CUR.recs.i, 1); goRec(Math.min(CUR.recs.i, L.length - 1));
     };
     $('chRecList').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-i]'); if (tr) goRec(+tr.getAttribute('data-i')); });
+    $('chMode').value = PRINT_MODE; $('chMode').onchange = function () { PRINT_MODE = this.value; save('chart.printMode', PRINT_MODE); recalc(); };
     showMeta();
     if (links) $('chXlRun').onclick = function () { compareExcel(m, $('chXlSel').value); };
     recalc();
@@ -363,7 +396,7 @@
     $('chRecSel').innerHTML = r.list.map(function (x, i) { return '<option value="' + i + '"' + (i === r.i ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(recName(x, i)) + '</option>'; }).join('');
     $('chRecPos').textContent = (r.i + 1) + ' / ' + r.list.length;
     $('chRecPrev').disabled = r.i === 0; $('chRecNext').disabled = r.i === r.list.length - 1;
-    var h = '<h2>検定比一覧 <small>' + r.list.length + ' 件</small></h2><table class="ch-reclist"><tr><th></th><th>検討箇所</th><th>最大検定比</th><th>項目</th><th></th></tr>';
+    var h = '<h3>検定比一覧<span>' + r.list.length + ' 件</span></h3><table class="ch-reclist"><tr><th></th><th>検討箇所</th><th>最大検定比</th><th>項目</th><th></th></tr>';
     r.list.forEach(function (x, i) {
       var K = i === r.i ? CUR.K : CHART.run(CUR.m, x.v), w = worstOf(K), nm = i === r.i ? ($('chMetaName').value || ('データ ' + (i + 1))) : recName(x, i);
       h += '<tr data-i="' + i + '"' + (i === r.i ? ' class="on"' : '') + '><td>' + (i + 1) + '</td><td>' + esc(nm) + '</td><td class="n">' + (w.r == null ? '－' : w.r.toFixed(3)) + '</td><td class="lab">' + esc(w.lab) + '</td>' +
@@ -379,7 +412,7 @@
         var cur = i === r.i;
         return { v: cur ? CUR.v : x.v, K: cur ? CUR.K : CHART.run(CUR.m, x.v), meta: cur ? metaNow() : x.meta, name: cur ? ($('chMetaName').value || ('データ ' + (i + 1))) : recName(x, i) };
       });
-      $('chCalc').innerHTML = items.length < 2 ? sheetHtml(CUR.m, items[0].v, items[0].K, items[0].meta) : allHtml(CUR.m, items);
+      $('chCalc').innerHTML = items.length < 2 ? sheetFor(CUR.m, items[0].v, items[0].K, items[0].meta) : allFor(CUR.m, items);
     }
     document.body.classList.add('print-chart'); window.print();
     setTimeout(function () { document.body.classList.remove('print-chart'); if (keep != null) $('chCalc').innerHTML = keep; }, 500);
@@ -404,7 +437,7 @@
     var K = CHART.run(CUR.m, CUR.v);
     CUR.K = K;
     $('chCards').innerHTML = cardsHtml(K);
-    $('chCalc').innerHTML = sheetHtml(CUR.m, CUR.v, K, metaNow());
+    $('chCalc').innerHTML = sheetFor(CUR.m, CUR.v, K, metaNow());
     recBar();
   }
   // ---- 計算書（ドライブの計算書の様式：A4 縦・明朝・「4-9. 表題」・(1)(2) の見出し・「表. 」の表）
@@ -585,6 +618,128 @@
     return h + '</div>';
   }
   CHART.allHtml = allHtml;
+  // ---- 簡潔な計算書：位置（左端・中央・右端など）を列にした結果の表＋共通条件。式は出さない。
+  var PRINT_MODE = load('chart.printMode', 'short');
+  var POSW = ['左端', '中央', '右端', '外端', '端部', '上端', '下端', '柱頭', '柱脚', 'I端', 'J端', 'X方向', 'Y方向'];
+  function posSplit(m, K) {
+    var cand = [];
+    m.inputs.forEach(function (p) { (p.cols || []).forEach(function (c) { if (cand.indexOf(c) < 0) cand.push(c); }); });
+    POSW.forEach(function (c) { if (cand.indexOf(c) < 0) cand.push(c); });
+    cand.sort(function (a, b) { return b.length - a.length; });
+    var found = [];
+    function at(label) {
+      var s = String(label);
+      for (var i = 0; i < cand.length; i++) {
+        var c = cand[i];
+        if (s.indexOf(c) === 0 && /^[ 　：:]/.test(s.slice(c.length))) return { pos: c, rest: s.slice(c.length).replace(/^[ 　：:]+/, '') };
+      }
+      var tk = s.split(/[ 　]+/);
+      for (var j = 1; j < tk.length; j++) if (cand.indexOf(tk[j]) >= 0) return { pos: tk[j], rest: tk.slice(0, j).concat(tk.slice(j + 1)).join(' ') };
+      return null;
+    }
+    K.checks.forEach(function (c) { var a = at(c.label); if (a && found.indexOf(a.pos) < 0) found.push(a.pos); });
+    var order = [];
+    m.inputs.forEach(function (p) { (p.cols || []).forEach(function (c) { if (found.indexOf(c) >= 0 && order.indexOf(c) < 0) order.push(c); }); });
+    found.forEach(function (c) { if (order.indexOf(c) < 0) order.push(c); });
+    return { pos: order, at: at };
+  }
+  function okSpan(ok) { return '<span class="' + (ok ? 'ok' : 'ng') + '">' + (ok ? 'OK' : 'NG') + '</span>'; }
+  function cellOf(c) {
+    if (c.ratio == null) return okSpan(c.ok);
+    return '<span class="' + (c.ok ? '' : 'ng') + '">' + esc(CHART.fmt(c.demand)) + ' (' + c.ratio.toFixed(2) + ')</span>';
+  }
+  function shortLab(t) { var u = String(t).replace(/\s*[（(][^（()）]*[)）]\s*$/, ''); return u || t; }
+  function colInput(p, pos) { return pos.length && p.cols && pos.every(function (q) { return p.cols.indexOf(q) >= 0; }); }
+  function shortBlock(m, v, K, sub, opt) {
+    opt = opt || {};
+    var tv = typed(m, v), PS = K.error ? { pos: [] } : posSplit(m, K), pos = PS.pos.length >= 2 ? PS.pos : [];
+    var L = '<table class="ps-mat">', rest = [], side = [], SH = m.short || {}, hide = {};
+    (SH.hide || []).forEach(function (k) { hide[k] = 1; });
+    if (pos.length) {
+      L += '<tr><th></th>' + pos.map(function (q) { return '<th>' + esc(q) + '</th>'; }).join('') + '</tr>';
+      if (SH.rows) SH.rows(tv, pos).forEach(function (r) { L += '<tr><td class="pl">' + esc(r[0]) + '</td>' + r[1].map(function (x) { return '<td>' + esc(x) + '</td>'; }).join('') + '</tr>'; });
+      m.inputs.forEach(function (p) {
+        if (!p.key || hide[p.key] || p.type === 'wave' || (p.show && !p.show(tv)) || !colInput(p, pos)) return;
+        L += '<tr><td class="pl">' + esc(shortLab(p.label)) + (p.unit ? ' <small>' + esc(p.unit) + '</small>' : '') + '</td>' +
+          pos.map(function (q) { return '<td>' + esc(valText(p, (v[p.key] || [])[p.cols.indexOf(q)])) + '</td>'; }).join('') + '</tr>';
+      });
+    }
+    if (K.error) L += '<tr><td class="ng lt">計算できません：' + esc(K.error) + '</td></tr>';
+    else if (pos.length) {
+      var keys = [], cell = {};
+      K.checks.forEach(function (c) {
+        var a = PS.at(c.label);
+        if (!a || pos.indexOf(a.pos) < 0) { rest.push(c); return; }
+        var k = a.rest + (c.unit ? '\u0001' + c.unit : '');
+        if (keys.indexOf(k) < 0) keys.push(k);
+        cell[k + '@' + a.pos] = c;
+      });
+      keys.forEach(function (k, i) {
+        var lab = k.split('\u0001');
+        L += '<tr' + (i === 0 ? ' class="sep"' : '') + '><td class="pl">' + esc(lab[0]) + (lab[1] ? ' <small>' + esc(lab[1]) + '</small>' : '') + '</td>' +
+          pos.map(function (q) { var c = cell[k + '@' + q]; return '<td>' + (c ? cellOf(c) : '') + '</td>'; }).join('') + '</tr>';
+      });
+    } else if (K.checks.length) {
+      L += '<tr><th>検討項目</th><th>設計値</th><th>許容値</th><th>検定比</th><th>判定</th></tr>';
+      K.checks.forEach(function (c) {
+        L += '<tr><td class="pl">' + esc(c.label) + '</td>' + (c.ratio == null ? '<td colspan="3" class="lt">' + esc(c.text) + '</td>' :
+          '<td>' + esc(CHART.fmt(c.demand)) + '</td><td>' + esc(CHART.fmt(c.cap)) + (c.unit ? ' ' + esc(c.unit) : '') + '</td><td>' + c.ratio.toFixed(2) + '</td>') +
+          '<td>' + okSpan(c.ok) + '</td></tr>';
+      });
+    } else {
+      L += '<tr><th>結果</th><th>値</th></tr>' + Object.keys(K.outs).map(function (k) {
+        var o = K.outs[k]; return '<tr><td class="pl">' + esc(o.label) + '</td><td>' + esc(CHART.fmt(o.value)) + (o.unit ? ' ' + esc(o.unit) : '') + '</td></tr>';
+      }).join('');
+    }
+    rest.forEach(function (c) {
+      L += '<tr><td class="pl">' + esc(c.label) + '</td><td colspan="' + pos.length + '" class="lt">' +
+        (c.ratio == null ? esc(c.text) : esc(CHART.fmt(c.demand)) + ' / ' + esc(CHART.fmt(c.cap)) + (c.unit ? ' ' + esc(c.unit) : '') + ' = ' + c.ratio.toFixed(2)) + '　' + okSpan(c.ok) + '</td></tr>';
+    });
+    L += '</table>';
+    m.inputs.forEach(function (p) {
+      if (!p.key || (pos.length && hide[p.key]) || p.type === 'wave' || (p.show && !p.show(tv)) || colInput(p, pos)) return;
+      if (opt.filter && !opt.filter(p.key)) return;
+      var x = p.cols ? p.cols.map(function (c, j) { return c + ' ' + valText(p, (v[p.key] || [])[j]); }).join('，') : valText(p, v[p.key]);
+      if (/0 ?で/.test(p.label) && String(v[p.key]) === '0') return;
+      side.push('<td>' + esc(shortLab(p.label)) + '</td><td>' + esc(x) + (p.unit ? ' ' + esc(p.unit) : '') + '</td>');
+    });
+    var foot = '';
+    if (!K.error && K.checks.length) {
+      var w = worstOf(K);
+      foot = '<div class="ps-foot">' + (w.r != null ? '最大検定比 ' + w.r.toFixed(2) + '（' + esc(w.lab) + '）　' : '') + '判定 ' + okSpan(w.ok) + '</div>';
+    }
+    var head = sub ? '<div class="ps-name">' + esc(sub) + '</div>' : '';
+    if (opt.sideOnly) {
+      var g2 = '';
+      for (var i2 = 0; i2 < side.length; i2 += 2) g2 += '<tr>' + side[i2] + (side[i2 + 1] || '<td></td><td></td>') + '</tr>';
+      return g2 ? '<div class="ps-item"><div class="ps-name">共通の条件</div><div class="ps-box ps-col"><div class="ps-r ps-grid"><table>' + g2 + '</table></div></div></div>' : '';
+    }
+    if (pos.length && !side.length) return head + '<div class="ps-box ps-col"><div class="ps-l">' + L + foot + '</div></div>';
+    if (!pos.length) {
+      var g = '';
+      for (var i = 0; i < side.length; i += 2) g += '<tr>' + side[i] + (side[i + 1] || '<td></td><td></td>') + '</tr>';
+      return head + '<div class="ps-box ps-col">' + (g ? '<div class="ps-r ps-grid"><table>' + g + '</table></div>' : '') + '<div class="ps-l">' + L + foot + '</div></div>';
+    }
+    return head + '<div class="ps-box"><div class="ps-l">' + L + foot + '</div><div class="ps-r"><table>' + side.map(function (x) { return '<tr>' + x + '</tr>'; }).join('') + '</table></div></div>';
+  }
+  function psHead(m, meta) {
+    var no = (meta.no || '').trim(), title = (meta.title || '').trim() || m.title;
+    return '<div class="pp ps"><div class="pp-title">' + (no ? esc(no) + '. ' : '') + esc(title) + '</div>';
+  }
+  function psTail(m) { return (m.ref ? '<p class="ps-ref">準拠：' + esc(m.ref) + '</p>' : '') + '</div>'; }
+  function shortHtml(m, v, K, meta) {
+    return psHead(m, meta) + '<div class="ps-item">' + shortBlock(m, v, K, (meta.name || '').trim() || null) + '</div>' + psTail(m);
+  }
+  function allShortHtml(m, items) {
+    var h = psHead(m, items[0].meta || {});
+    var D = diffKeys(m, items), ok = items.filter(function (it) { return !it.K.error; })[0] || items[0];
+    h += shortBlock(m, ok.v, ok.K, null, { sideOnly: true, filter: function (k) { return !D[k]; } });
+    items.forEach(function (it, i) { h += '<div class="ps-item">' + shortBlock(m, it.v, it.K, (i + 1) + '. ' + it.name, { filter: function (k) { return !!D[k]; } }) + '</div>'; });
+    return h + psTail(m);
+  }
+  function sheetFor(m, v, K, meta) { return PRINT_MODE === 'full' ? sheetHtml(m, v, K, meta) : shortHtml(m, v, K, meta); }
+  function allFor(m, items) { return PRINT_MODE === 'full' ? allHtml(m, items) : allShortHtml(m, items); }
+  CHART.shortHtml = shortHtml;
 
   function printInputs(m, v) {
     var tv = typed(m, v), h = '<table class="ch-calc ch-pin"><tr class="ch-h"><th colspan="4">入力</th></tr>';

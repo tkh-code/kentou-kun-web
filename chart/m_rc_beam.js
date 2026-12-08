@@ -40,6 +40,20 @@
   C.register({
     id: 'rc_beam', group: 'RC', no: '3-3', title: '大梁の設計',
     ref: 'RC規準（2024）13条・15条（15.1〜15.9）・8条／チャート8 マニュアル 3-3',
+    // 簡潔な計算書：断面・配筋を 1 行ずつにまとめる（左端・中央・右端）
+    short: {
+      hide: ['b', 'D', 'barT', 'nT1', 'nT2', 'barB', 'nB1', 'nB2', 'barS', 'nS', 'xS'],
+      rows: function (v, pos) {
+        var j = function (q) { return POS.indexOf(q); };
+        var bars = function (n1, n2, d, q) { var a = n1[j(q)], b = n2[j(q)]; return (b > 0 ? a + '/' + b : a) + '-' + d; };
+        return [
+          ['B×D mm', pos.map(function () { return v.b + '×' + v.D; })],
+          ['主筋 上', pos.map(function (q) { return bars(v.nT1, v.nT2, v.barT, q); })],
+          ['主筋 下', pos.map(function (q) { return bars(v.nB1, v.nB2, v.barB, q); })],
+          ['ST', pos.map(function (q) { return v.nS[j(q)] + '-' + v.barS + '@' + v.xS[j(q)]; })]
+        ];
+      }
+    },
     inputs: [
       { h: '断面' },
       { key: 'b', label: '梁幅', sym: 'B', unit: 'mm', def: 400 },
